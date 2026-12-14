@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
 import * as SP from './spotify.js';
-import * as DZ from './deezer.js?v=8';
-import * as R from './room.js?v=8';
+import * as DZ from './deezer.js?v=9';
+import * as R from './room.js?v=9';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -26,6 +26,7 @@ let screen = null;
 function show(id) {
   if (screen === id) return;
   screen = id;
+  document.body.dataset.screen = id; // le bouton 🔊 n'apparaît que sur l'accueil
   for (const s of ['home', 'join', 'lobby', 'pick', 'battle', 'result', 'error']) $('#' + s).classList.toggle('hide', s !== id);
   window.scrollTo(0, 0);
 }
