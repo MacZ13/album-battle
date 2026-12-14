@@ -4,7 +4,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { initializeAuth, browserLocalPersistence, browserSessionPersistence, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getDatabase, ref, set, get, update, remove, onValue, onDisconnect, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
-let db = null, uid = null, offset = 0;
+let db = null, uid = null, offset = 0, auth = null;
 export const TS = serverTimestamp();
 export const now = () => Date.now() + offset;
 export const me = () => uid;
@@ -15,19 +15,40 @@ export const configured = () => !!(CONFIG.firebase && CONFIG.firebase.databaseUR
 // guest=true : identité limitée à l'onglet (permet de tester hôte + invité sur le même ordi)
 export async function init(guest) {
   const app = initializeApp(CONFIG.firebase);
-  const auth = initializeAuth(app, { persistence: guest ? browserSessionPersistence : browserLocalPersistence });
+  auth = initializeAuth(app, { persistence: guest ? browserSessionPersistence : browserLocalPersistence });
   db = getDatabase(app);
   const user = await new Promise(res => { const un = onAuthStateChanged(auth, u => { un(); res(u); }); });
   uid = user ? user.uid : (await signInAnonymously(auth)).user.uid;
   onValue(ref(db, '.info/serverTimeOffset'), s => { offset = s.val() || 0; });
+  // Téléphone : après un passage en arrière-plan, on renouvelle la connexion
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fresh().catch(() => {}); });
   return uid;
+}
+
+// Connexion anonyme toujours valide (le jeton peut expirer quand le téléphone met l'onglet en pause)
+async function fresh(force) {
+  if (!auth) return;
+  if (!auth.currentUser) { uid = (await signInAnonymously(auth)).user.uid; return; }
+  await auth.currentUser.getIdToken(!!force);
+  uid = auth.currentUser.uid;
+}
+const denied = e => /permission/i.test(String(e?.code || e?.message || ''));
+// Réessaie une fois avec une connexion renouvelée si Firebase refuse l'accès
+async function retry(fn) {
+  try { await fresh(); return await fn(); }
+  catch (e) {
+    if (!denied(e)) throw e;
+    try { await fresh(true); } catch { await auth.signOut().catch(() => {}); uid = (await signInAnonymously(auth)).user.uid; }
+    return await fn();
+  }
 }
 
 // Lecture ponctuelle ; renvoie null si absent ou interdit
 export const getOnce = async (code, p) => { try { return (await get(R(code, p))).val(); } catch (e) { return null; } };
 
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export async function create(max) {
+export const create = max => retry(() => createRoom(max));
+async function createRoom(max) {
   for (let i = 0; i < 8; i++) {
     let code = '';
     for (let j = 0; j < 5; j++) code += ALPHA[Math.floor(Math.random() * ALPHA.length)];
@@ -40,7 +61,8 @@ export async function create(max) {
 }
 
 let presenceOff = null;
-export async function join(code, name, host) {
+export const join = (code, name, host) => retry(() => joinRoom(code, name, host));
+async function joinRoom(code, name, host) {
   await update(R(code, 'players/' + uid), { name, host: !!host, online: true, joined: serverTimestamp() });
   if (presenceOff) presenceOff();
   presenceOff = onValue(ref(db, '.info/connected'), s => {
