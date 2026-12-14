@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
-import * as SP from './spotify.js?v=18';
-import * as DZ from './deezer.js?v=18';
-import * as R from './room.js?v=18';
+import * as SP from './spotify.js?v=19';
+import * as DZ from './deezer.js?v=19';
+import * as R from './room.js?v=19';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -1524,13 +1524,23 @@ function confetti() {
   requestAnimationFrame(step);
 }
 
-// Easter egg : le petit léopard caché en bas de l'écran
+// Easter egg : le petit léopard caché en bas de l'écran annonce les nouveautés (une différente à chaque clic)
+const NEWS = [
+  ["Au blind test, ceux qui ont déjà répondu peuvent appuyer sur « Passer », et le morceau suivant démarre tout seul au bout de 10 secondes.", 'In the blind test, players who have already answered can hit “Skip”, and the next song starts on its own after 10 seconds.'],
+  ["Tu peux maintenant changer ta réponse ou ton vote, et quand tout le monde a choisi, il te reste encore 5 secondes de dernière chance.", 'You can now change your answer or your vote, and once everyone has picked, you still get 5 seconds of last chance.'],
+  ["Trois nouveaux jeux sont arrivés : « Le plus écouté ? », « Devine l'année » et une Tier list pour classer les sons entre amis.", 'Three new games are here: “Most streamed?”, “Guess the year” and a Tier list to rank songs with your friends.'],
+  ["Artiste vs Artiste se joue maintenant en équipes, avec jusqu'à 4 artistes de chaque côté et uniquement leurs plus gros tubes.", 'Artist vs Artist is now played in teams, with up to 4 artists on each side and only their biggest hits.'],
+  ["Fini les albums live, les remix et les interludes : les parties ne gardent plus que les vrais morceaux studio.", 'No more live albums, remixes or interludes: games now only keep the real studio tracks.']
+];
 {
-  const leo = $('#leo'); let t;
+  const leo = $('#leo'); let t, k = -1;
   leo.addEventListener('click', () => {
+    k = (k + 1) % NEWS.length;
+    const en = window.AB_LANG?.() === 'en';
+    $('#leoMsg').innerHTML = `<b>🐾 ${en ? "What's new?" : 'Quoi de neuf ?'} (${k + 1}/${NEWS.length})</b><br>${esc(NEWS[k][en ? 1 : 0])}`;
     leo.classList.add('out'); clearTimeout(t);
     try { ensureCtx(); [660, 880, 1320].forEach((f, k) => setTimeout(() => beep(f, 0.08, 0.12, 'sine'), k * 90)); } catch (e) {}
-    t = setTimeout(() => leo.classList.remove('out'), 6000);
+    t = setTimeout(() => leo.classList.remove('out'), 10000);
   });
 }
 
