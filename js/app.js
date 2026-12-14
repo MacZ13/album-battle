@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
-import * as SP from './spotify.js?v=16';
-import * as DZ from './deezer.js?v=16';
-import * as R from './room.js?v=16';
+import * as SP from './spotify.js?v=17';
+import * as DZ from './deezer.js?v=17';
+import * as R from './room.js?v=17';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -896,7 +896,14 @@ const allAnswered = () => {
 function hostCheck() {
   if (isHeardle()) { heardleCheck(); return; }
   if (isBT()) {
-    if (st().step === 'listen' && allAnswered() && !H.revealing) { H.revealing = true; setTimeout(() => { if (st().step === 'listen') reveal(); }, 600); }
+    // Tout le monde a répondu : encore 5 s pour changer sa réponse, puis révélation
+    if (st().step === 'listen' && allAnswered() && !H.revealing) {
+      H.revealing = true;
+      const i = st().round, my = H.seq;
+      R.setState(G.code, { last: R.now() + LAST * 1000 });
+      clearTimeout(H.lastT);
+      H.lastT = setTimeout(() => { if (my === H.seq && st().step === 'listen' && st().round === i) reveal(); }, LAST * 1000);
+    }
     return;
   }
   // Tout le monde a voté : encore 5 s pour changer d'avis, puis révélation
@@ -1093,7 +1100,7 @@ function tick() {
   const c = $('#chrono');
   if (s.chronoEnd && s.step === 'vote') { const left = Math.ceil((s.chronoEnd - now) / 1000); c.textContent = left > 0 ? '⏱ ' + left : 'Temps écoulé !'; c.classList.toggle('low', left <= 3); if (left >= 0) beepAt('v' + s.round + ':' + left, left); }
   else if (!isBT()) { c.textContent = ''; c.classList.remove('low'); }
-  if (s.last && s.step === 'vote') { const left = Math.max(0, Math.ceil((s.last - now) / 1000)); c.textContent = `⏳ Dernière chance : ${left} s pour changer d'avis`; c.classList.add('low'); }
+  if (s.last && (s.step === 'vote' || (isBT() && s.step === 'listen'))) { const left = Math.max(0, Math.ceil((s.last - now) / 1000)); c.textContent = `⏳ Dernière chance : ${left} s pour changer d'avis`; c.classList.add('low'); }
   const intro = s.step === 'intro' && s.chronoEnd && now < s.chronoEnd;
   $('#intro').classList.toggle('hide', !intro);
   if (intro && game()) {
@@ -1169,7 +1176,7 @@ function btBoard() {
 function renderBT(g, s, i, r) {
   const shown = s.step === 'shown' && r.ans != null, ans = answersOf(i), mine = ans[R.me()];
   const myPick = isWho() && (LS.get('mypicks_' + R.me()) || []).includes(r.a.preview);
-  const open = s.step === 'listen' && !mine && !myPick, tier = isTier();
+  const open = s.step === 'listen' && (!mine || !isHeardle()) && !myPick, tier = isTier(); // on peut changer sa réponse (sauf Heardle)
   const stg = s.stage || 0;
   const lbl = isWho() ? 'Qui a choisi ce son ?' : { title: 'Quel est ce titre ?', artist: 'Qui chante ?', both: 'Quel est ce morceau ?', year: 'En quelle année est sorti ce son ?', tier: 'Classe ce son !' }[r.kind] || 'Quel est ce morceau ?';
   $('#nameA').textContent = (isHeardle() ? 'Heardle · ' : isWho() ? '' : isYear() ? "Devine l'année · " : tier ? 'Tier list · ' : 'Blind test · ') + g.title; $('#nameB').textContent = tier ? '' : 'Ton score';
@@ -1177,7 +1184,7 @@ function renderBT(g, s, i, r) {
   $('#ptsA').textContent = ''; if (tier) $('#ptsB').textContent = ''; else bump('#ptsB', me ? me.pts : 0);
   $('#roundLbl').textContent = `Morceau ${i + 1} / ${g.rounds.length}`;
   $('#roundBar').style.width = (i / g.rounds.length * 100) + '%';
-  $('#stepLbl').textContent = s.step === 'intro' ? '⏳ Prêts ?' : s.step === 'listen' ? '🎧 ' + lbl : '👀 Réponse';
+  $('#stepLbl').textContent = s.step === 'intro' ? '⏳ Prêts ?' : s.step === 'listen' ? (s.last ? '✅ Tout le monde a répondu !' : '🎧 ' + lbl) : '👀 Réponse';
   const key = g.id + ':' + i;
   if ($('#bt').dataset.key !== key) {
     $('#bt').dataset.key = key;
@@ -1239,7 +1246,8 @@ function renderBT(g, s, i, r) {
 }
 function myAnswer(k) {
   const s = st(), r = game()?.rounds[s.round];
-  if (s.phase !== 'play' || s.step !== 'listen' || !r || k >= r.opts.length || answersOf(s.round)[R.me()]) return;
+  const prev = answersOf(s.round)[R.me()];
+  if (s.phase !== 'play' || s.step !== 'listen' || !r || k >= r.opts.length || (prev && (isHeardle() || prev.c === k))) return;
   if (isWho() && (LS.get('mypicks_' + R.me()) || []).includes(r.a.preview)) return;
   (isHeardle() ? R.answerAt(G.code, s.round, k, s.stage || 0) : R.answer(G.code, s.round, k)).catch(e => toast('Réponse non enregistrée : ' + e.message));
 }

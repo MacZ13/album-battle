@@ -316,6 +316,7 @@
     '🎧 En quelle année est sorti ce son ?': '🎧 What year did this song come out?', '🎧 Classe ce son !': '🎧 Rank this song!',
     "Chef-d'œuvre": 'Masterpiece', 'Excellent': 'Excellent', 'Bien': 'Good', 'Moyen': 'Average', 'Bof': 'Meh',
     '✅ Tout le monde a voté !': '✅ Everyone has voted!',
+    '✅ Tout le monde a répondu !': '✅ Everyone has answered!',
     'Voir la tier list 🏅': 'See the tier list 🏅',
     '🏅 La tier list du groupe': '🏅 The group’s tier list',
     '👑 Le chouchou du groupe': '👑 The group’s favourite', '⚔️ Le son qui divise': '⚔️ The most divisive song',

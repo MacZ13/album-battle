@@ -53,7 +53,7 @@
           ".write": "auth != null && root.child('rooms').child($code).child('meta/host').val() === auth.uid",
           "$round": {
             "$uid": {
-              ".write": "auth != null && $uid === auth.uid && !data.exists() && root.child('rooms').child($code).child('players').child(auth.uid).exists() && $round === root.child('rooms').child($code).child('state/rk').val() && root.child('rooms').child($code).child('state/step').val() === 'listen'",
+              ".write": "auth != null && $uid === auth.uid && (!data.exists() || root.child('rooms').child($code).child('game/mode').val() !== 'heardle') && root.child('rooms').child($code).child('players').child(auth.uid).exists() && $round === root.child('rooms').child($code).child('state/rk').val() && root.child('rooms').child($code).child('state/step').val() === 'listen'",
               ".validate": "newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() <= 11 && newData.child('t').val() === now && (!newData.child('s').exists() || newData.child('s').val() === root.child('rooms').child($code).child('state/stage').val())"
             }
           }
