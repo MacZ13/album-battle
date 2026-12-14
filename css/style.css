@@ -444,3 +444,5 @@ button.danger:hover{background:var(--a);color:#fff}
 }
 /* Le léopard ne se montre que sur l'accueil */
 body:not([data-screen="home"]) #leo,body:not([data-screen="home"]) #leoLedge{display:none}
+.credit{margin-top:22px;opacity:.85}
+.credit b{color:var(--ink)}
