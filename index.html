@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://sdk.scdn.co https://itunes.apple.com https://api.deezer.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' data: https:; connect-src 'self' https: wss:; frame-src https://sdk.scdn.co https://*.spotify.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Album Battle</title>
+<meta name="description" content="Battles musicales entre amis : albums, artistes ou tournoi de titres. Votes secrets, chrono, révélation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="blob b4"></i><i class="blob b5"></i><i class="blob b6"></i><i class="bub" style="--x:6%;--s:18px;--d:0;--w:19s"></i><i class="bub" style="--x:14%;--s:10px;--d:6;--w:23s"></i><i class="bub" style="--x:23%;--s:26px;--d:3;--w:27s"></i><i class="bub" style="--x:31%;--s:12px;--d:11;--w:21s"></i><i class="bub" style="--x:42%;--s:20px;--d:2;--w:25s"></i><i class="bub" style="--x:51%;--s:8px;--d:9;--w:18s"></i><i class="bub" style="--x:60%;--s:30px;--d:5;--w:29s"></i><i class="bub" style="--x:68%;--s:14px;--d:13;--w:22s"></i><i class="bub" style="--x:77%;--s:22px;--d:1;--w:26s"></i><i class="bub" style="--x:85%;--s:10px;--d:8;--w:20s"></i><i class="bub" style="--x:92%;--s:18px;--d:4;--w:24s"></i><i class="bub" style="--x:97%;--s:12px;--d:12;--w:28s"></i></div>
+<main>
+<header>
+  <div class="logo"><span>ALBUM</span> <span>BATTLE</span></div>
+  <div class="row">
+    <button class="chip hide" id="roomChip" title="Copier le lien d'invitation"></button>
+    <span class="who" id="who"></span>
+  </div>
+</header>
+<div class="banner hide" id="hostOff">⚠️ L'hôte s'est déconnecté. La partie reprendra dès son retour.</div>
+
+<!-- Accueil hôte -->
+<section id="home" class="hide">
+  <div class="hero">
+    <div>
+      <h1>Qui a les <em>meilleurs</em> goûts <b>musicaux</b> ?</h1>
+      <p class="mute">Crée un salon, envoie le lien à tes potes et faites s'affronter des albums, des artistes ou tout un tournoi de titres. Votes secrets, chrono, révélation.</p>
+    </div>
+    <div class="vinyls" aria-hidden="true"><div class="vinyl l"></div><div class="vs">VS</div><div class="vinyl r"></div></div>
+  </div>
+  <div class="entry">
+    <div class="panel big join">
+      <h3>🔑 Rejoindre une partie</h3>
+      <p class="mute">Ton pote t'a donné un code ? Tape-le ici.</p>
+      <form id="codeForm" class="row nowrap">
+        <input id="codeIn" class="code" maxlength="5" placeholder="K7P2Q" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code du salon">
+        <button type="submit">Rejoindre</button>
+      </form>
+      <p class="mute small">Aucun compte nécessaire.</p>
+    </div>
+
+    <div class="panel big create">
+      <h3>🎮 Créer un salon</h3>
+      <p class="mute">Tu es l'hôte : tu choisis le jeu et la musique. Pas besoin de compte !</p>
+      <div class="hide" id="cfgPanel">
+        <ol class="steps">
+          <li>Sur <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, ouvre ton app.</li>
+          <li>Dans <b>Redirect URIs</b>, ajoute : <code id="redir"></code></li>
+          <li>Colle le <b>Client ID</b> ici :</li>
+        </ol>
+        <div class="row"><input id="cid" placeholder="Client ID (32 caractères)" class="grow"><button id="saveCid">Enregistrer</button></div>
+      </div>
+      <div id="createPanel">
+        <div class="grid2">
+          <div><label for="hname">Ton prénom</label><input id="hname" maxlength="20"></div>
+          <div><label for="maxP">Joueurs max</label><select id="maxP"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>8</option><option>10</option><option>12</option></select></div>
+        </div>
+        <button class="full" id="createBtn">Créer le salon et obtenir un code</button>
+        <button class="ghost full hide" id="resumeBtn"></button>
+        <div class="spbox" id="spBox">
+          <div id="spOff"><b>Bonus : tu as Spotify Premium ?</b><p class="mute small">Connecte-toi pour piocher dans <b>tes playlists Spotify</b> et entendre les <b>morceaux en entier</b>. Sans compte : catalogue Deezer, playlists Deezer publiques et extraits de 30 s.</p><button class="sp" id="loginBtn">Se connecter à Spotify (optionnel)</button></div>
+          <div id="spOn" class="hide"><b>✅ Spotify Premium connecté</b><p class="mute small">Tes playlists et les morceaux complets sont activés pour toi. Tes invités, eux, n'ont besoin de rien.</p><button class="link" id="logoutBtn">Se déconnecter de Spotify</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="how">
+    <div><b>1</b><span>L'hôte crée un salon et reçoit un code</span></div>
+    <div><b>2</b><span>Les amis tapent le code sur le site</span></div>
+    <div><b>3</b><span>Battles, blind test, votes secrets… que le meilleur gagne</span></div>
+  </div>
+</section>
+
+<!-- Rejoindre (invité) -->
+<section id="join" class="hide">
+  <div class="center">
+    <h1>Tu es invité·e !</h1>
+    <p class="mute">Salon <b id="joinCode"></b>. Pas besoin de compte : choisis juste un prénom.</p>
+    <form class="panel narrow" id="joinForm">
+      <label for="gname">Ton prénom</label>
+      <input id="gname" maxlength="20" required autocomplete="nickname">
+      <button type="submit" class="full">Rejoindre la partie 🎧</button>
+      <p class="mute small">Monte le son : tu entendras chaque morceau en extrait de 30 s sur ton appareil.</p>
+    </form>
+  </div>
+</section>
+
+<!-- Salon -->
+<section id="lobby" class="hide">
+  <div class="panel invite">
+    <div>
+      <p class="mute">Code du salon : donne-le à tes amis</p>
+      <button class="tiles" id="codeTiles" title="Copier le code"></button>
+      <p class="mute small">Ils vont sur le site, cliquent sur <b>Rejoindre</b> et tapent ce code.</p>
+      <details class="more"><summary>Ou envoie directement le lien</summary>
+        <div class="row top"><input id="inviteLink" readonly class="grow"><button id="copyLink">Copier</button><button class="ghost hide" id="shareLink">Partager</button></div>
+      </details>
+      <p class="mute small hide" id="localWarn">⚠️ Test local (127.0.0.1) : seuls les appareils de cet ordi peuvent rejoindre. En ligne, ça marchera partout.</p>
+    </div>
+    <div><h3>Joueurs <span class="mute" id="pCount"></span></h3><div class="players" id="players"></div><span id="lobbyCode" class="hide"></span></div>
+  </div>
+
+  <div id="guestWait" class="panel center hide">
+    <h3>En attente…</h3><p class="mute" id="guestWaitMsg"></p>
+    <div class="how small"><div><b>🗳️</b><span>Vote avec les gros boutons ou les touches A / Z</span></div><div><b>🤫</b><span>Les votes restent secrets jusqu'à la révélation</span></div><div><b>🔥</b><span>Balance des réactions pendant l'écoute</span></div></div>
+  </div>
+
+  <div id="hostPick" class="hide">
+    <div class="panel">
+      <h3>1. Choisis un mode de jeu</h3>
+      <div class="modes" id="modes">
+        <button class="mode" data-mode="albums"><b>💿 Album vs Album</b><span>Deux albums d'un artiste, piste contre piste.</span></button>
+        <button class="mode" data-mode="artists"><b>🎤 Artiste vs Artiste</b><span>Deux artistes, des morceaux tirés au hasard.</span></button>
+        <button class="mode" data-mode="tourney"><b>🏆 Tournoi de titres</b><span>4, 8 ou 16 morceaux, élimination directe jusqu'au champion.</span></button>
+        <button class="mode" data-mode="blindtest"><b>🎧 Blind test</b><span>Un morceau, 5 propositions : trouve le bon, le plus vite possible.</span></button>
+        <button class="mode" data-mode="heardle"><b>⏱️ Heardle</b><span>0,5 s de son pour trouver le titre. Pas trouvé ? 1 s, 2 s… mais ça rapporte moins.</span></button>
+        <button class="mode" data-mode="whosong"><b>🤫 Qui a choisi ce son ?</b><span>Chacun ajoute ses sons en secret, puis on devine qui a mis quoi. Bluff autorisé.</span></button>
+      </div>
+    </div>
+
+    <div class="panel hide" id="pTSource">
+      <h3>2. D'où viennent les morceaux ?</h3>
+      <div class="tabs" id="tsrc">
+        <button data-v="cat" id="catTab">🎵 Catégories</button><button data-v="album">💿 Un album</button><button data-v="artist">🎤 Toute la discographie</button><button data-v="playlist">📃 Une de mes playlists</button><button data-v="mix" id="mixTab">🔀 Toutes mes playlists</button>
+      </div>
+      <div class="row top" id="tsizeWrap"><label for="tsize" class="inl">Taille du tournoi</label><select id="tsize" class="auto"><option value="4">4 titres (rapide)</option><option value="8" selected>8 titres</option><option value="16">16 titres</option></select></div>
+    </div>
+
+    <div class="panel hide" id="pCats">
+      <h3>3. Choisis une ou plusieurs catégories</h3>
+      <div class="cats" id="cats"></div>
+      <p class="mute small">Les titres les plus connus de chaque style. Combine-les pour un blind test mixte !</p>
+    </div>
+
+    <div class="panel hide" id="pArtist">
+      <h3 id="pArtistTitle">2. Choisis l'artiste</h3>
+      <div id="pickMain"></div>
+      <details class="fromPls" id="fromPls"><summary>Ou pioche un artiste dans tes playlists</summary>
+        <div class="dzOnly"><form class="row top dzlink" data-for="pls"><input class="grow" placeholder="Colle le lien d'une playlist ou de ton profil Deezer (public)" autocomplete="off"><button type="submit" class="ghost">Charger</button></form></div><div class="pls" id="pls"><span class="mute">Chargement…</span></div><div class="chips" id="artists"></div>
+      </details>
+    </div>
+
+    <div class="panel hide" id="pArtists">
+      <h3>2. Choisis les deux artistes</h3>
+      <div class="two"><div><label>Côté rose</label><div id="pickA"></div></div><span class="vs inline">VS</span><div><label>Côté bleu</label><div id="pickB"></div></div></div>
+      <div class="row top randArt"><span class="mute">Ou laisse le hasard choisir dans</span><select id="artPl" class="auto"><option value="">toutes mes playlists</option></select><button class="ghost" id="randArt" type="button">🎲 2 artistes au hasard</button></div>
+    </div>
+
+    <div class="panel hide" id="pPlaylist">
+      <h3>3. Choisis la playlist</h3>
+      <div class="dzOnly"><form class="row top dzlink" data-for="tpls"><input class="grow" placeholder="Colle le lien d'une playlist ou de ton profil Deezer (public)" autocomplete="off"><button type="submit" class="ghost">Charger</button></form><p class="mute small">Sur Deezer : Partager → Copier le lien. La playlist doit être publique.</p></div>
+      <div class="pls" id="tpls"><span class="mute">Chargement…</span></div>
+    </div>
+
+    <div class="panel hide" id="pAlbums">
+      <h3 id="pAlbumsTitle">3. Les albums</h3>
+      <div class="tabs" id="pmode">
+        <button data-v="choose">✋ Je choisis les deux</button><button data-v="one">🎲 J'en choisis un, l'autre est une surprise</button><button data-v="random">🎲🎲 Deux albums surprise</button>
+      </div>
+      <div class="slots" id="slots">
+        <div class="slot a" id="slotA"><span class="mute">Album 1</span></div>
+        <span class="vs inline">VS</span>
+        <div class="slot b" id="slotB"><span class="mute">Album 2</span></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="withSingles"> Inclure singles et EP</label>
+      <div class="albums" id="albums"></div>
+    </div>
+
+    <div class="panel hide" id="optPanel">
+      <h3>Règles</h3>
+      <div class="opts">
+        <div id="roundsWrap"><label for="rounds">Manches</label><select id="rounds"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option><option value="20">20</option><option value="all">Max</option></select></div>
+        <div><label for="dur" id="durLbl">Écoute par morceau</label><select id="dur"><option value="10">10 s</option><option value="15" selected>15 s</option><option value="20">20 s</option><option value="30">30 s</option></select></div>
+        <div id="timerWrap"><label for="timer">Temps pour voter</label><select id="timer"><option value="0">Pas de chrono</option><option value="5">5 s</option><option value="10" selected>10 s</option><option value="15">15 s</option></select></div>
+        <div id="revealWrap"><label for="reveal">Révéler les votes</label><select id="reveal"><option value="each" selected>Après chaque manche</option><option value="end">À la fin (suspense)</option></select></div>
+        <div id="orderWrap"><label for="order">Ordre</label><select id="order"><option value="seq">Piste n vs piste n</option><option value="rand">Aléatoire</option></select></div>
+        <div id="blindWrap"><label for="blind">Mode aveugle</label><select id="blind"><option value="0" selected>Non</option><option value="1">Titres cachés jusqu'au vote</option></select></div>
+        <div><label for="startAt">Démarrer à (toi)</label><select id="startAt"><option value="0">Début</option><option value="30" selected>0:30</option><option value="mid">Milieu</option><option value="rand">Au hasard</option></select></div>
+        <div class="wsOpt hide"><label for="wsN">Sons par joueur</label><select id="wsN"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select></div>
+        <div class="btOpt"><label for="btGuess">Ce qu'il faut trouver</label><select id="btGuess"><option value="title" selected>Le titre</option><option value="artist">L'artiste</option><option value="both">Titre + artiste</option></select></div>
+        <div class="btOpt"><label for="btOpts">Propositions</label><select id="btOpts"><option value="3">3 (facile)</option><option value="4">4</option><option value="5" selected>5</option></select></div>
+        <div class="btOpt"><label for="btSpeed">Points</label><select id="btSpeed"><option value="1" selected>Bonus de rapidité</option><option value="0">100 pts par bonne réponse</option></select></div>
+        <div><label for="device">Le son sort où, chez toi ?</label><div class="row nowrap"><select id="device"></select><button class="ghost icon" id="refreshDev" type="button" aria-label="Actualiser les appareils">↻</button></div></div>
+      </div>
+      <p class="note">🔊 Ce réglage ne concerne que toi. Tes invités entendent toujours les morceaux sur leur propre appareil (extraits de 30 s), sans compte.</p>
+      <div class="row end"><span class="mute" id="launchMsg"></span><button id="launchBtn" disabled>Lancer la partie 🚀</button></div>
+    </div>
+    <div class="row end top"><button class="link" id="closeRoom">Fermer le salon</button></div>
+  </div>
+</section>
+
+<!-- Qui a choisi ce son : choix secrets -->
+<section id="pick" class="hide">
+  <h2 class="center">🤫 Choisis tes sons en secret</h2>
+  <p class="mute center" id="pickIntro"></p>
+  <div class="panel">
+    <form id="dzForm" class="ac"><input id="dzQ" placeholder="Cherche un titre ou un artiste…" autocomplete="off" aria-label="Chercher un morceau"></form>
+    <div class="dzres" id="dzRes"></div>
+  </div>
+  <div class="panel"><h3>Tes sons <span class="mute" id="myN"></span></h3><div class="dzres" id="myPicks"><p class="mute">Rien pour l'instant.</p></div></div>
+  <div class="panel center"><h3>Qui est prêt ?</h3><div class="status" id="pickStatus"></div>
+    <div class="ctl hostOnly"><button id="pickGo">C'est parti ! 🚀</button></div><p class="mute small" id="pickMsg"></p></div>
+</section>
+
+<!-- Partie -->
+<section id="battle" class="hide">
+  <div class="score">
+    <div class="A"><div class="name" id="nameA"></div><div class="n" id="ptsA">0</div></div>
+    <div class="round"><div id="roundLbl"></div><div class="bar"><i id="roundBar"></i></div><div class="step" id="stepLbl"></div></div>
+    <div class="B"><div class="name" id="nameB"></div><div class="n" id="ptsB">0</div></div>
+  </div>
+  <div class="duel" id="duel"></div>
+  <div class="bt hide" id="bt"></div>
+  <div class="chrono" id="chrono" aria-live="polite"></div>
+  <div class="status" id="status"></div>
+  <div class="reacts" id="reacts"></div>
+  <div class="ctl">
+    <button class="ghost hide" id="unlockBtn">🔊 Activer le son</button>
+    <button class="ghost" id="tickBtn" aria-pressed="true">🔔 Tic-tac</button>
+    <span class="hostOnly row"><button class="ghost" id="replayBtn">▶ Réécouter</button><button class="ghost" id="stopBtn">■ Stop</button><button id="nextBtn">Suivant →</button></span>
+  </div>
+  <p class="mute small center" id="keysHint">Vote avec les boutons ou les touches A / Z (← / →). <span class="hostOnly">Entrée = suivant.</span></p>
+</section>
+
+<!-- Résultat -->
+<section id="result" class="hide">
+  <h2 id="resTitle"></h2>
+  <p class="mute center" id="resSub"></p>
+  <div class="win" id="resCards"></div>
+  <div class="resgrid" id="resPlayers"></div>
+  <div class="panel scroll"><h3 id="resHistTitle">Le détail des manches</h3><div id="resHist"></div></div>
+  <div class="ctl hostOnly"><button id="againBtn">Rejouer avec les mêmes réglages</button><button class="ghost" id="otherBtn">Nouvelle partie</button></div>
+  <p class="mute center guestOnly">L'hôte peut relancer une partie, reste sur cette page.</p>
+</section>
+
+<section id="error" class="hide"><div class="panel center"><h3 id="errTitle">Oups</h3><p id="errMsg"></p></div></section>
+
+<p class="mute small center foot">Hôte : Spotify · Invités : extraits publics iTunes / Deezer · Salons : Firebase</p>
+</main>
+<div id="intro" class="hide" aria-live="polite"><div><div class="ik" id="introK"></div><div class="in" id="introN"></div><div class="is" id="introS"></div></div></div>
+<div id="floats" aria-hidden="true"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div id="leoLedge" aria-hidden="true"></div>
+<button id="leo" aria-label="Un petit léopard se cache ici…" title="Psst…"><svg class="leo-head" viewBox="0 0 34 34" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="0" width="5" height="1" fill="#3a2212"/><rect x="26" y="0" width="5" height="1" fill="#3a2212"/><rect x="2" y="1" width="1" height="1" fill="#3a2212"/><rect x="3" y="1" width="5" height="1" fill="#f5b440"/><rect x="8" y="1" width="1" height="1" fill="#3a2212"/><rect x="25" y="1" width="1" height="1" fill="#3a2212"/><rect x="26" y="1" width="5" height="1" fill="#f5b440"/><rect x="31" y="1" width="1" height="1" fill="#3a2212"/><rect x="1" y="2" width="1" height="1" fill="#3a2212"/><rect x="2" y="2" width="7" height="1" fill="#f5b440"/><rect x="9" y="2" width="1" height="1" fill="#3a2212"/><rect x="24" y="2" width="1" height="1" fill="#3a2212"/><rect x="25" y="2" width="7" height="1" fill="#f5b440"/><rect x="32" y="2" width="1" height="1" fill="#3a2212"/><rect x="1" y="3" width="1" height="1" fill="#3a2212"/><rect x="2" y="3" width="2" height="1" fill="#f5b440"/><rect x="4" y="3" width="4" height="1" fill="#f6aaaa"/><rect x="8" y="3" width="1" height="1" fill="#f5b440"/><rect x="9" y="3" width="1" height="1" fill="#3a2212"/><rect x="24" y="3" width="1" height="1" fill="#3a2212"/><rect x="25" y="3" width="1" height="1" fill="#f5b440"/><rect x="26" y="3" width="4" height="1" fill="#f6aaaa"/><rect x="30" y="3" width="2" height="1" fill="#f5b440"/><rect x="32" y="3" width="1" height="1" fill="#3a2212"/><rect x="1" y="4" width="1" height="1" fill="#3a2212"/><rect x="2" y="4" width="2" height="1" fill="#f5b440"/><rect x="4" y="4" width="4" height="1" fill="#f6aaaa"/><rect x="8" y="4" width="1" height="1" fill="#f5b440"/><rect x="9" y="4" width="1" height="1" fill="#3a2212"/><rect x="11" y="4" width="12" height="1" fill="#3a2212"/><rect x="24" y="4" width="1" height="1" fill="#3a2212"/><rect x="25" y="4" width="1" height="1" fill="#f5b440"/><rect x="26" y="4" width="4" height="1" fill="#f6aaaa"/><rect x="30" y="4" width="2" height="1" fill="#f5b440"/><rect x="32" y="4" width="1" height="1" fill="#3a2212"/><rect x="1" y="5" width="1" height="1" fill="#3a2212"/><rect x="2" y="5" width="1" height="1" fill="#f5b440"/><rect x="3" y="5" width="6" height="1" fill="#f6aaaa"/><rect x="9" y="5" width="2" height="1" fill="#3a2212"/><rect x="11" y="5" width="12" height="1" fill="#f5b440"/><rect x="23" y="5" width="2" height="1" fill="#3a2212"/><rect x="25" y="5" width="6" height="1" fill="#f6aaaa"/><rect x="31" y="5" width="1" height="1" fill="#f5b440"/><rect x="32" y="5" width="1" height="1" fill="#3a2212"/><rect x="1" y="6" width="1" height="1" fill="#3a2212"/><rect x="2" y="6" width="2" height="1" fill="#f5b440"/><rect x="4" y="6" width="3" height="1" fill="#f6aaaa"/><rect x="7" y="6" width="2" height="1" fill="#3a2212"/><rect x="9" y="6" width="7" height="1" fill="#f5b440"/><rect x="16" y="6" width="2" height="1" fill="#5c361a"/><rect x="18" y="6" width="7" height="1" fill="#f5b440"/><rect x="25" y="6" width="2" height="1" fill="#3a2212"/><rect x="27" y="6" width="3" height="1" fill="#f6aaaa"/><rect x="30" y="6" width="2" height="1" fill="#f5b440"/><rect x="32" y="6" width="1" height="1" fill="#3a2212"/><rect x="1" y="7" width="1" height="1" fill="#3a2212"/><rect x="2" y="7" width="2" height="1" fill="#f5b440"/><rect x="4" y="7" width="2" height="1" fill="#f6aaaa"/><rect x="6" y="7" width="1" height="1" fill="#3a2212"/><rect x="7" y="7" width="4" height="1" fill="#f5b440"/><rect x="11" y="7" width="2" height="1" fill="#5c361a"/><rect x="13" y="7" width="8" height="1" fill="#f5b440"/><rect x="21" y="7" width="2" height="1" fill="#5c361a"/><rect x="23" y="7" width="4" height="1" fill="#f5b440"/><rect x="27" y="7" width="1" height="1" fill="#3a2212"/><rect x="28" y="7" width="2" height="1" fill="#f6aaaa"/><rect x="30" y="7" width="2" height="1" fill="#f5b440"/><rect x="32" y="7" width="1" height="1" fill="#3a2212"/><rect x="2" y="8" width="1" height="1" fill="#3a2212"/><rect x="3" y="8" width="2" height="1" fill="#f5b440"/><rect x="5" y="8" width="1" height="1" fill="#3a2212"/><rect x="6" y="8" width="22" height="1" fill="#f5b440"/><rect x="28" y="8" width="1" height="1" fill="#3a2212"/><rect x="29" y="8" width="2" height="1" fill="#f5b440"/><rect x="31" y="8" width="1" height="1" fill="#3a2212"/><rect x="3" y="9" width="2" height="1" fill="#3a2212"/><rect x="5" y="9" width="9" height="1" fill="#f5b440"/><rect x="14" y="9" width="2" height="1" fill="#5c361a"/><rect x="16" y="9" width="3" height="1" fill="#f5b440"/><rect x="19" y="9" width="2" height="1" fill="#5c361a"/><rect x="21" y="9" width="8" height="1" fill="#f5b440"/><rect x="29" y="9" width="2" height="1" fill="#3a2212"/><rect x="3" y="10" width="1" height="1" fill="#3a2212"/><rect x="4" y="10" width="26" height="1" fill="#f5b440"/><rect x="30" y="10" width="1" height="1" fill="#3a2212"/><rect x="3" y="11" width="1" height="1" fill="#3a2212"/><rect x="4" y="11" width="26" height="1" fill="#f5b440"/><rect x="30" y="11" width="1" height="1" fill="#3a2212"/><rect x="2" y="12" width="1" height="1" fill="#3a2212"/><rect x="3" y="12" width="1" height="1" fill="#f5b440"/><rect x="4" y="12" width="2" height="1" fill="#5c361a"/><rect x="6" y="12" width="22" height="1" fill="#f5b440"/><rect x="28" y="12" width="2" height="1" fill="#5c361a"/><rect x="30" y="12" width="1" height="1" fill="#f5b440"/><rect x="31" y="12" width="1" height="1" fill="#3a2212"/><rect x="2" y="13" width="1" height="1" fill="#3a2212"/><rect x="3" y="13" width="1" height="1" fill="#5c361a"/><rect x="4" y="13" width="2" height="1" fill="#cd7828"/><rect x="6" y="13" width="1" height="1" fill="#5c361a"/><rect x="7" y="13" width="2" height="1" fill="#f5b440"/><rect x="12" y="13" width="10" height="1" fill="#f5b440"/><rect x="25" y="13" width="2" height="1" fill="#f5b440"/><rect x="27" y="13" width="1" height="1" fill="#5c361a"/><rect x="28" y="13" width="2" height="1" fill="#cd7828"/><rect x="30" y="13" width="1" height="1" fill="#5c361a"/><rect x="31" y="13" width="1" height="1" fill="#3a2212"/><rect x="2" y="14" width="1" height="1" fill="#3a2212"/><rect x="3" y="14" width="1" height="1" fill="#5c361a"/><rect x="4" y="14" width="2" height="1" fill="#cd7828"/><rect x="6" y="14" width="1" height="1" fill="#5c361a"/><rect x="7" y="14" width="1" height="1" fill="#f5b440"/><rect x="13" y="14" width="8" height="1" fill="#f5b440"/><rect x="26" y="14" width="1" height="1" fill="#f5b440"/><rect x="27" y="14" width="1" height="1" fill="#5c361a"/><rect x="28" y="14" width="2" height="1" fill="#cd7828"/><rect x="30" y="14" width="1" height="1" fill="#5c361a"/><rect x="31" y="14" width="1" height="1" fill="#3a2212"/><rect x="2" y="15" width="1" height="1" fill="#3a2212"/><rect x="3" y="15" width="1" height="1" fill="#f5b440"/><rect x="4" y="15" width="2" height="1" fill="#5c361a"/><rect x="6" y="15" width="2" height="1" fill="#f5b440"/><rect x="13" y="15" width="8" height="1" fill="#f5b440"/><rect x="26" y="15" width="2" height="1" fill="#f5b440"/><rect x="28" y="15" width="2" height="1" fill="#5c361a"/><rect x="30" y="15" width="1" height="1" fill="#f5b440"/><rect x="31" y="15" width="1" height="1" fill="#3a2212"/><rect x="2" y="16" width="1" height="1" fill="#3a2212"/><rect x="3" y="16" width="5" height="1" fill="#f5b440"/><rect x="13" y="16" width="8" height="1" fill="#f5b440"/><rect x="26" y="16" width="5" height="1" fill="#f5b440"/><rect x="31" y="16" width="1" height="1" fill="#3a2212"/><rect x="2" y="17" width="1" height="1" fill="#3a2212"/><rect x="3" y="17" width="5" height="1" fill="#f5b440"/><rect x="13" y="17" width="8" height="1" fill="#fff1d4"/><rect x="26" y="17" width="5" height="1" fill="#f5b440"/><rect x="31" y="17" width="1" height="1" fill="#3a2212"/><rect x="2" y="18" width="1" height="1" fill="#3a2212"/><rect x="3" y="18" width="5" height="1" fill="#f5b440"/><rect x="13" y="18" width="8" height="1" fill="#fff1d4"/><rect x="26" y="18" width="5" height="1" fill="#f5b440"/><rect x="31" y="18" width="1" height="1" fill="#3a2212"/><rect x="2" y="19" width="1" height="1" fill="#3a2212"/><rect x="3" y="19" width="2" height="1" fill="#5c361a"/><rect x="5" y="19" width="4" height="1" fill="#f5b440"/><rect x="12" y="19" width="3" height="1" fill="#fff1d4"/><rect x="15" y="19" width="4" height="1" fill="#ff8ca0"/><rect x="19" y="19" width="3" height="1" fill="#fff1d4"/><rect x="25" y="19" width="5" height="1" fill="#f5b440"/><rect x="30" y="19" width="1" height="1" fill="#5c361a"/><rect x="31" y="19" width="1" height="1" fill="#3a2212"/><rect x="3" y="20" width="1" height="1" fill="#3a2212"/><rect x="4" y="20" width="5" height="1" fill="#ffa8ba"/><rect x="9" y="20" width="1" height="1" fill="#f5b440"/><rect x="10" y="20" width="6" height="1" fill="#fff1d4"/><rect x="16" y="20" width="2" height="1" fill="#ff8ca0"/><rect x="18" y="20" width="6" height="1" fill="#fff1d4"/><rect x="24" y="20" width="1" height="1" fill="#f5b440"/><rect x="25" y="20" width="5" height="1" fill="#ffa8ba"/><rect x="30" y="20" width="1" height="1" fill="#3a2212"/><rect x="3" y="21" width="1" height="1" fill="#3a2212"/><rect x="4" y="21" width="5" height="1" fill="#ffa8ba"/><rect x="9" y="21" width="1" height="1" fill="#f5b440"/><rect x="10" y="21" width="4" height="1" fill="#fff1d4"/><rect x="14" y="21" width="1" height="1" fill="#3a2212"/><rect x="15" y="21" width="1" height="1" fill="#fff1d4"/><rect x="16" y="21" width="2" height="1" fill="#3a2212"/><rect x="18" y="21" width="1" height="1" fill="#fff1d4"/><rect x="19" y="21" width="1" height="1" fill="#3a2212"/><rect x="20" y="21" width="4" height="1" fill="#fff1d4"/><rect x="24" y="21" width="1" height="1" fill="#f5b440"/><rect x="25" y="21" width="5" height="1" fill="#ffa8ba"/><rect x="30" y="21" width="1" height="1" fill="#3a2212"/><rect x="4" y="22" width="1" height="1" fill="#3a2212"/><rect x="5" y="22" width="5" height="1" fill="#f5b440"/><rect x="10" y="22" width="5" height="1" fill="#fff1d4"/><rect x="15" y="22" width="1" height="1" fill="#3a2212"/><rect x="16" y="22" width="2" height="1" fill="#fff1d4"/><rect x="18" y="22" width="1" height="1" fill="#3a2212"/><rect x="19" y="22" width="5" height="1" fill="#fff1d4"/><rect x="24" y="22" width="5" height="1" fill="#f5b440"/><rect x="29" y="22" width="1" height="1" fill="#3a2212"/><rect x="5" y="23" width="1" height="1" fill="#3a2212"/><rect x="6" y="23" width="5" height="1" fill="#f5b440"/><rect x="11" y="23" width="12" height="1" fill="#fff1d4"/><rect x="23" y="23" width="5" height="1" fill="#f5b440"/><rect x="28" y="23" width="1" height="1" fill="#3a2212"/><rect x="6" y="24" width="1" height="1" fill="#3a2212"/><rect x="7" y="24" width="5" height="1" fill="#de912e"/><rect x="12" y="24" width="10" height="1" fill="#fff1d4"/><rect x="22" y="24" width="5" height="1" fill="#de912e"/><rect x="27" y="24" width="1" height="1" fill="#3a2212"/><rect x="7" y="25" width="2" height="1" fill="#3a2212"/><rect x="9" y="25" width="6" height="1" fill="#de912e"/><rect x="15" y="25" width="4" height="1" fill="#fff1d4"/><rect x="19" y="25" width="6" height="1" fill="#de912e"/><rect x="25" y="25" width="2" height="1" fill="#3a2212"/><rect x="9" y="26" width="2" height="1" fill="#3a2212"/><rect x="11" y="26" width="12" height="1" fill="#de912e"/><rect x="23" y="26" width="2" height="1" fill="#3a2212"/><rect x="11" y="27" width="12" height="1" fill="#3a2212"/><g class="eyes"><rect x="9" y="13" width="3" height="1" fill="#241812"/><rect x="22" y="13" width="3" height="1" fill="#241812"/><rect x="8" y="14" width="1" height="1" fill="#241812"/><rect x="9" y="14" width="2" height="1" fill="#ffffff"/><rect x="11" y="14" width="2" height="1" fill="#241812"/><rect x="21" y="14" width="1" height="1" fill="#241812"/><rect x="22" y="14" width="2" height="1" fill="#ffffff"/><rect x="24" y="14" width="2" height="1" fill="#241812"/><rect x="8" y="15" width="1" height="1" fill="#241812"/><rect x="9" y="15" width="1" height="1" fill="#ffffff"/><rect x="10" y="15" width="3" height="1" fill="#241812"/><rect x="21" y="15" width="1" height="1" fill="#241812"/><rect x="22" y="15" width="1" height="1" fill="#ffffff"/><rect x="23" y="15" width="3" height="1" fill="#241812"/><rect x="8" y="16" width="1" height="1" fill="#241812"/><rect x="9" y="16" width="3" height="1" fill="#4680c8"/><rect x="12" y="16" width="1" height="1" fill="#241812"/><rect x="21" y="16" width="1" height="1" fill="#241812"/><rect x="22" y="16" width="3" height="1" fill="#4680c8"/><rect x="25" y="16" width="1" height="1" fill="#241812"/><rect x="8" y="17" width="1" height="1" fill="#241812"/><rect x="9" y="17" width="3" height="1" fill="#4680c8"/><rect x="12" y="17" width="1" height="1" fill="#241812"/><rect x="21" y="17" width="1" height="1" fill="#241812"/><rect x="22" y="17" width="3" height="1" fill="#4680c8"/><rect x="25" y="17" width="1" height="1" fill="#241812"/><rect x="8" y="18" width="1" height="1" fill="#241812"/><rect x="9" y="18" width="2" height="1" fill="#4680c8"/><rect x="11" y="18" width="1" height="1" fill="#ffffff"/><rect x="12" y="18" width="1" height="1" fill="#241812"/><rect x="21" y="18" width="1" height="1" fill="#241812"/><rect x="22" y="18" width="2" height="1" fill="#4680c8"/><rect x="24" y="18" width="1" height="1" fill="#ffffff"/><rect x="25" y="18" width="1" height="1" fill="#241812"/><rect x="9" y="19" width="3" height="1" fill="#241812"/><rect x="22" y="19" width="3" height="1" fill="#241812"/></g></svg><svg class="leo-paws" viewBox="0 0 34 34" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="26" width="3" height="1" fill="#3a2212"/><rect x="28" y="26" width="3" height="1" fill="#3a2212"/><rect x="1" y="27" width="2" height="1" fill="#3a2212"/><rect x="3" y="27" width="3" height="1" fill="#f5b440"/><rect x="6" y="27" width="2" height="1" fill="#3a2212"/><rect x="26" y="27" width="2" height="1" fill="#3a2212"/><rect x="28" y="27" width="3" height="1" fill="#f5b440"/><rect x="31" y="27" width="2" height="1" fill="#3a2212"/><rect x="1" y="28" width="1" height="1" fill="#3a2212"/><rect x="2" y="28" width="1" height="1" fill="#f5b440"/><rect x="3" y="28" width="1" height="1" fill="#5c361a"/><rect x="4" y="28" width="3" height="1" fill="#f5b440"/><rect x="7" y="28" width="1" height="1" fill="#3a2212"/><rect x="26" y="28" width="1" height="1" fill="#3a2212"/><rect x="27" y="28" width="1" height="1" fill="#f5b440"/><rect x="28" y="28" width="1" height="1" fill="#5c361a"/><rect x="29" y="28" width="3" height="1" fill="#f5b440"/><rect x="32" y="28" width="1" height="1" fill="#3a2212"/><rect x="0" y="29" width="1" height="1" fill="#3a2212"/><rect x="1" y="29" width="5" height="1" fill="#f5b440"/><rect x="6" y="29" width="1" height="1" fill="#5c361a"/><rect x="7" y="29" width="1" height="1" fill="#f5b440"/><rect x="8" y="29" width="1" height="1" fill="#3a2212"/><rect x="25" y="29" width="1" height="1" fill="#3a2212"/><rect x="26" y="29" width="5" height="1" fill="#f5b440"/><rect x="31" y="29" width="1" height="1" fill="#5c361a"/><rect x="32" y="29" width="1" height="1" fill="#f5b440"/><rect x="33" y="29" width="1" height="1" fill="#3a2212"/><rect x="0" y="30" width="1" height="1" fill="#3a2212"/><rect x="1" y="30" width="1" height="1" fill="#f5b440"/><rect x="2" y="30" width="5" height="1" fill="#fff1d4"/><rect x="7" y="30" width="1" height="1" fill="#f5b440"/><rect x="8" y="30" width="1" height="1" fill="#3a2212"/><rect x="25" y="30" width="1" height="1" fill="#3a2212"/><rect x="26" y="30" width="1" height="1" fill="#f5b440"/><rect x="27" y="30" width="5" height="1" fill="#fff1d4"/><rect x="32" y="30" width="1" height="1" fill="#f5b440"/><rect x="33" y="30" width="1" height="1" fill="#3a2212"/><rect x="1" y="31" width="7" height="1" fill="#fff1d4"/><rect x="26" y="31" width="7" height="1" fill="#fff1d4"/><rect x="1" y="32" width="2" height="1" fill="#3a2212"/><rect x="3" y="32" width="1" height="1" fill="#fff1d4"/><rect x="4" y="32" width="1" height="1" fill="#3a2212"/><rect x="5" y="32" width="1" height="1" fill="#fff1d4"/><rect x="6" y="32" width="2" height="1" fill="#3a2212"/><rect x="26" y="32" width="2" height="1" fill="#3a2212"/><rect x="28" y="32" width="1" height="1" fill="#fff1d4"/><rect x="29" y="32" width="1" height="1" fill="#3a2212"/><rect x="30" y="32" width="1" height="1" fill="#fff1d4"/><rect x="31" y="32" width="2" height="1" fill="#3a2212"/><rect x="2" y="33" width="5" height="1" fill="#3a2212"/><rect x="27" y="33" width="5" height="1" fill="#3a2212"/></svg><span class="bubble" id="leoMsg">Rrrr… 🐾 Bon courage pour ton examen, ma Juju ! ❤️</span></button>
+<div id="toast" class="hide" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
