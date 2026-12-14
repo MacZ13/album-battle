@@ -387,3 +387,15 @@ body:not(.nosp) .dzOnly{display:none}
 .dzu{display:flex;align-items:center;gap:10px;text-align:left;background:#ffffff0d;color:var(--ink);border:1px solid var(--line);padding:6px 10px;min-height:44px;font-weight:600}
 .dzu:hover{border-color:#a238ff;background:#a238ff1f}
 .dzu img,.dzu .ph{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none;background:#ffffff14}
+/* Téléphone : pas de zoom ni de page qui « rétrécit » */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overflow-x:hidden}
+button,a,input,select,label,summary,.opt,.cat,.mode,.alb,.pl{touch-action:manipulation}
+@media (hover:none){
+  .tiles:hover span,button:not(:disabled):hover,.mode:hover,.alb:hover,.pl:hover,.alb:hover img,.pl:hover img,.how div:hover,.opt:not(:disabled):hover,.reacts button:hover{transform:none!important}
+}
+/* Le bouton des sons seulement sur l'accueil */
+body:not([data-screen="home"]) #sfxBtn{display:none}
+/* Fermer le salon : bien visible */
+button.danger{background:#ff4f8b1f;color:#ff7aa5;border:1.5px solid var(--a);padding:10px 18px}
+button.danger:hover{background:var(--a);color:#fff}

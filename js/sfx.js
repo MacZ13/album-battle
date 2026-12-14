@@ -45,15 +45,19 @@
   }, { passive: true });
   document.addEventListener('pointerout', e => { if (lastHover && !lastHover.contains(e.relatedTarget)) lastHover = null; }, { passive: true });
 
-  // Clic / toucher
-  document.addEventListener('pointerdown', e => {
+  // Clic : à la souris dès l'appui ; au doigt seulement sur un vrai toucher
+  // (pas quand on glisse pour faire défiler la page)
+  let lastType = 'mouse';
+  document.addEventListener('pointerdown', e => { lastType = e.pointerType || 'mouse'; if (lastType === 'mouse') press(e); }, { passive: true });
+  document.addEventListener('click', e => { if (lastType !== 'mouse' && e.isTrusted && e.detail !== 0) press(e); });
+  function press(e) {
     if (!on) return;
     const el = e.target.closest?.(ANY);
     if (!el || el.disabled || el.id === 'sfxBtn' || el.id === 'leo') { audio(); return; }
     if (!audio()) return;
     const play = () => (el.matches(BIG) ? S.pick : S.pop)();
     ctx.state === 'running' ? play() : ctx.resume().then(play).catch(() => { });
-  }, { passive: true });
+  }
 
   function render() {
     const b = document.getElementById('sfxBtn'); if (!b) return;
