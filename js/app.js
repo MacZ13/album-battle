@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
 import * as SP from './spotify.js';
-import * as DZ from './deezer.js?v=11';
-import * as R from './room.js?v=11';
+import * as DZ from './deezer.js?v=12';
+import * as R from './room.js?v=12';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -679,7 +679,7 @@ async function startRound(i) {
 // Heardle : extraits de plus en plus longs, tant que tout le monde n'a pas répondu
 const doneOf = i => { const a = answersOf(i); return playersOn().every(p => a[p.id]); };
 const skippedAll = (i, s) => { const a = answersOf(i), k = skipsOf(i); return playersOn().filter(p => !a[p.id]).every(p => (k[p.id] ?? -1) >= s); };
-const HURRY = 10, AUTO_NEXT = 10;
+const HURRY = 15, AUTO_NEXT = 10;
 // Attend ms millisecondes, ou moins si cond() devient vraie ; renvoie false si la manche a été interrompue
 async function waitFor(ms, my, cond) { const end = Date.now() + ms; while (Date.now() < end) { await sleep(150); if (my !== H.seq) return false; if (cond && cond()) break; } return my === H.seq; }
 async function runHeardle(i, my) {
