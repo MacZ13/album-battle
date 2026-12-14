@@ -381,3 +381,9 @@ body:not(.nosp) .dzOnly{display:none}
 @media(max-width:600px){#leo{right:14px;width:36px;height:36px}#leoLedge{right:9px;width:46px}}
 #codeForm input{flex:1 1 auto;min-width:0;width:auto}#codeForm button{flex:none}
 .langbtn{min-height:32px;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:700;background:#ffffff14;color:var(--ink);border:1px solid var(--line);white-space:nowrap}.langbtn:hover{background:#ffffff24}
+#dzBox{border-top:1px dashed var(--line);padding-top:12px;margin-top:12px}
+#dzBox p{margin:4px 0 8px}
+.dzusers{display:grid;gap:6px;margin-top:8px}
+.dzu{display:flex;align-items:center;gap:10px;text-align:left;background:#ffffff0d;color:var(--ink);border:1px solid var(--line);padding:6px 10px;min-height:44px;font-weight:600}
+.dzu:hover{border-color:#a238ff;background:#a238ff1f}
+.dzu img,.dzu .ph{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none;background:#ffffff14}
