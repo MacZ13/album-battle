@@ -446,3 +446,10 @@ button.danger:hover{background:var(--a);color:#fff}
 body:not([data-screen="home"]) #leo,body:not([data-screen="home"]) #leoLedge{display:none}
 .credit{margin-top:22px;opacity:.85}
 .credit b{color:var(--ink)}
+/* Clé Spotify perso */
+.ownkey{background:#1ed7600f;border:1px solid #1ed76055;border-radius:14px;padding:12px 14px;margin:10px 0}
+.ownkey .steps li{margin:8px 0;line-height:1.45}
+.redirrow{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.redirrow code{background:#0f0c16;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;word-break:break-all;flex:1;min-width:0}
+.redirrow button{min-height:36px;padding:6px 12px}
+#ownKeyBtn{display:block;margin-top:8px;font-size:13px}

@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
-import * as SP from './spotify.js';
-import * as DZ from './deezer.js?v=13';
-import * as R from './room.js?v=13';
+import * as SP from './spotify.js?v=14';
+import * as DZ from './deezer.js?v=14';
+import * as R from './room.js?v=14';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -102,11 +102,15 @@ $('#codeForm').addEventListener('submit', e => {
 async function renderHome() {
   $('#redir').textContent = SP.REDIRECT;
   $('#cfgPanel').classList.add('hide');
+  vis('ownKeyOn', SP.ownKey());
   H.useSpotify = false; H.me = null;
   if (SP.clientId() && SP.loggedIn()) {
     try { H.me = await SP.sp('/me'); H.useSpotify = true; }
     catch (e) {
-      if (e.status === 403) toast("Ce compte Spotify n'est pas encore autorisé sur Vinyl Clash : il faut Spotify Premium et être ajouté par le créateur. Tu peux jouer sans Spotify, avec Deezer !");
+      if (e.status === 403) {
+        toast(SP.ownKey() ? "Spotify refuse ta clé : vérifie que ton compte est Premium et que l'adresse de redirection est bien ajoutée dans ton app." : "Ce compte Spotify n'est pas encore autorisé sur Vinyl Clash. Utilise ta propre clé Spotify (juste en dessous), ou joue avec Deezer !");
+        if (!SP.ownKey()) setTimeout(openOwnKey, 0);
+      }
       SP.logout();
     }
   }
@@ -119,12 +123,23 @@ async function renderHome() {
     if (meta && meta.host === R.me()) { $('#resumeBtn').textContent = 'Reprendre le salon ' + last; $('#resumeBtn').classList.remove('hide'); }
   }
 }
-$('#saveCid').onclick = () => {
-  const v = $('#cid').value.trim();
-  if (!/^[0-9a-f]{32}$/i.test(v)) { toast('Ça ne ressemble pas à un Client ID (32 caractères).'); return; }
-  SP.setClientId(v); renderHome();
+function openOwnKey() {
+  $('#redir').textContent = SP.REDIRECT;
+  $('#cfgPanel').classList.remove('hide');
+  $('#cfgPanel').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'center' });
+}
+$('#ownKeyBtn').onclick = openOwnKey;
+$('#copyRedir').onclick = async () => {
+  try { await navigator.clipboard.writeText(SP.REDIRECT); toast('Adresse copiée !'); }
+  catch { toast('Sélectionne et copie l\'adresse.'); }
 };
-$('#loginBtn').onclick = () => { if (!SP.clientId()) { $('#cfgPanel').classList.remove('hide'); return; } SP.login(); };
+$('#saveCid').onclick = () => {
+  const v = $('#cid').value.trim().replace(/\s+/g, '');
+  if (!/^[0-9a-f]{32}$/i.test(v)) { toast('Ça ne ressemble pas à un Client ID (32 caractères).'); return; }
+  SP.setClientId(v); SP.logout(); SP.login();
+};
+$('#ownKeyOff').onclick = () => { SP.clearClientId(); SP.logout(); renderHome(); toast('Clé Spotify perso retirée.'); };
+$('#loginBtn').onclick = () => { if (!SP.clientId()) { openOwnKey(); return; } SP.login(); };
 $('#logoutBtn').onclick = () => { SP.logout(); renderHome(); };
 $('#createBtn').onclick = async () => {
   const name = cleanName($('#hname').value);
