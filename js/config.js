@@ -1,4 +1,4 @@
-// ⚙️ Configuration d'Album Battle
+// ⚙️ Configuration de Vinyl Clash
 // Ces valeurs sont publiques par nature (elles finissent dans le navigateur) :
 // tu peux les mettre sur GitHub sans risque. La sécurité vient des règles Firebase.
 

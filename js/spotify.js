@@ -131,7 +131,7 @@ export const sdkDevice = () => sdkId;
 export function initPlayer(onChange, onError) {
   if (player || window.Spotify) return;
   window.onSpotifyWebPlaybackSDKReady = () => {
-    player = new Spotify.Player({ name: 'Album Battle', getOAuthToken: cb => { getToken().then(cb).catch(() => {}); }, volume: 0.8 });
+    player = new Spotify.Player({ name: 'Vinyl Clash', getOAuthToken: cb => { getToken().then(cb).catch(() => {}); }, volume: 0.8 });
     player.addListener('ready', ({ device_id }) => { sdkId = device_id; onChange(); });
     player.addListener('not_ready', () => { sdkId = null; onChange(); });
     player.addListener('account_error', () => onError("Lecture dans le navigateur refusée : il faut un compte Premium."));
