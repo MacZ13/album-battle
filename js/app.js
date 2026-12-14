@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
-import * as SP from './spotify.js?v=17';
-import * as DZ from './deezer.js?v=17';
-import * as R from './room.js?v=17';
+import * as SP from './spotify.js?v=18';
+import * as DZ from './deezer.js?v=18';
+import * as R from './room.js?v=18';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -812,6 +812,9 @@ async function startRound(i) {
 const doneOf = i => { const a = answersOf(i); return playersOn().every(p => a[p.id]); };
 const skippedAll = (i, s) => { const a = answersOf(i), k = skipsOf(i); return playersOn().filter(p => !a[p.id]).every(p => (k[p.id] ?? -1) >= s); };
 const HURRY = 15, AUTO_NEXT = 10;
+// Bouton « Passer » : quand tous les joueurs sauf un veulent passer, on passe (le dernier ne marque pas)
+const skipCount = i => Object.keys(skipsOf(i)).filter(id => playersOn().some(p => p.id === id)).length;
+const skipNeed = () => Math.max(1, playersOn().length - 1);
 // Attend ms millisecondes, ou moins si cond() devient vraie ; renvoie false si la manche a été interrompue
 async function waitFor(ms, my, cond) { const end = Date.now() + ms; while (Date.now() < end) { await sleep(150); if (my !== H.seq) return false; if (cond && cond()) break; } return my === H.seq; }
 async function runHeardle(i, my) {
@@ -880,7 +883,9 @@ async function reveal() {
     if (!last) { const my = H.seq; H.autoT = setTimeout(() => { if (my === H.seq && st().step === 'shown' && st().round === i) next(); }, AUTO_NEXT * 1000); }
     return;
   }
-  await R.setState(G.code, { step: 'shown', chronoEnd: null, last: null });
+  const lastR = i >= game().rounds.length - 1, auto = isBT() && !lastR;
+  await R.setState(G.code, { step: 'shown', chronoEnd: null, last: null, nextAt: auto ? R.now() + AUTO_NEXT * 1000 : null });
+  if (auto) { const my = H.seq; H.autoT = setTimeout(() => { if (my === H.seq && st().step === 'shown' && st().round === i) next(); }, AUTO_NEXT * 1000); }
 }
 async function timeUp() {
   if (isHeardle()) return;
@@ -896,6 +901,7 @@ const allAnswered = () => {
 function hostCheck() {
   if (isHeardle()) { heardleCheck(); return; }
   if (isBT()) {
+    if (st().step === 'listen' && H.skipped !== st().round && skipCount(st().round) >= skipNeed()) { H.skipped = st().round; clearTimeout(H.lastT); reveal(); return; }
     // Tout le monde a répondu : encore 5 s pour changer sa réponse, puis révélation
     if (st().step === 'listen' && allAnswered() && !H.revealing) {
       H.revealing = true;
@@ -1191,7 +1197,7 @@ function renderBT(g, s, i, r) {
     // Téléphone : à chaque nouveau morceau, on remonte pour tout avoir sous les yeux
     if (innerWidth <= 700) $('#battle .score').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
     $('#bt').innerHTML = `<div class="btcard"><div class="cover blur" id="btCover"><img alt=""><span class="q">?</span></div><h3 id="btTitle">???</h3><div class="mute small" id="btSub"></div><div class="btprog"><i id="btProg"></i></div>${r.a.preview ? '' : '<span class="nop">🔇 Pas d\'extrait pour les invités</span>'}</div>
-      <div>${isHeardle() ? '<div id="hbar"></div>' : ''}${isWho() ? '<div id="whoMine"></div>' : ''}${isHeardle() ? '<div class="hbtns"><button class="hbtn replay" id="hReplay"><span>▶</span>Réécouter</button><button class="hbtn skip" id="hSkip"><span>⏭</span>Extrait plus long</button></div><div class="hurry hide" id="hurry"></div>' : ''}<div class="opts5${tier ? ' tiers' : ''}" id="btOpts5">${r.opts.map((o, k) => `<button class="opt" data-k="${k}">${tier ? `<span class="k tl t${k}">${esc(o)}</span><span class="lab">${esc(TLAB[k] || '')}</span>` : `<span class="k">${k < 9 ? k + 1 : ''}</span><span class="lab">${esc(o)}</span>`}<span class="who"></span></button>`).join('')}</div><div class="board" id="btBoard"></div></div>`;
+      <div>${isHeardle() ? '<div id="hbar"></div>' : ''}${isWho() ? '<div id="whoMine"></div>' : ''}${isHeardle() ? '<div class="hbtns"><button class="hbtn replay" id="hReplay"><span>▶</span>Réécouter</button><button class="hbtn skip" id="hSkip"><span>⏭</span>Extrait plus long</button></div><div class="hurry hide" id="hurry"></div>' : ''}<div class="opts5${tier ? ' tiers' : ''}" id="btOpts5">${r.opts.map((o, k) => `<button class="opt" data-k="${k}">${tier ? `<span class="k tl t${k}">${esc(o)}</span><span class="lab">${esc(TLAB[k] || '')}</span>` : `<span class="k">${k < 9 ? k + 1 : ''}</span><span class="lab">${esc(o)}</span>`}<span class="who"></span></button>`).join('')}</div>${isHeardle() ? '' : '<div class="skipbar" id="skipBar"><button type="button" class="ghost" id="btSkip">⏭ Passer au son suivant</button><span class="mute small" id="skipN"></span></div>'}<div class="board" id="btBoard"></div></div>`;
     if (isHeardle()) preload(r.a.preview);
   }
   if (isHeardle()) {
@@ -1219,6 +1225,13 @@ function renderBT(g, s, i, r) {
   $('#btSub').textContent = see ? `${r.a.artist} · ${r.a.sub}` : '';
   if (shown) $('#btProg').style.width = '100%';
   vis('btBoard', !tier);
+  if (!isHeardle()) {
+    const skipped = skipsOf(i)[R.me()] != null, canSkip = s.step === 'listen' && (!!mine || myPick) && !skipped;
+    vis('skipBar', s.step === 'listen');
+    $('#btSkip').disabled = !canSkip;
+    $('#btSkip').textContent = skipped ? '⏳ En attente des autres…' : '⏭ Passer au son suivant';
+    $('#skipN').textContent = skipCount(i) ? `⏭ ${skipCount(i)}/${playersOn().length} veulent passer` : (mine || myPick ? '' : 'Réponds pour pouvoir passer');
+  }
   $$('#btOpts5 .opt').forEach((b, k) => {
     b.disabled = !open;
     b.classList.toggle('mine', mine?.c === k && !shown);
@@ -1240,7 +1253,7 @@ function renderBT(g, s, i, r) {
       return `<span>${esc(p.name)} ${(skipsOf(i)[p.id] ?? -1) >= stg ? '⏭ passe' : '🎧 cherche…'}</span>`;
     }).join('');
   } else
-  $('#status').innerHTML = shown ? (isWho() && r.owner ? `<span class="done">🎉 C'était le son de ${esc(playersAll().find(p => p.id === r.owner)?.name || '?')}</span>` : '') : playersOn().map(p => `<span class="${ans[p.id] ? 'done' : ''}">${esc(p.name)} ${ans[p.id] ? '✓ a répondu' : (isHeardle() && (skipsOf(i)[p.id] ?? -1) >= stg ? '⏭ passe' : '…')}</span>`).join('');
+  $('#status').innerHTML = shown ? (isWho() && r.owner ? `<span class="done">🎉 C'était le son de ${esc(playersAll().find(p => p.id === r.owner)?.name || '?')}</span>` : '') : playersOn().map(p => `<span class="${ans[p.id] ? 'done' : ''}">${esc(p.name)} ${ans[p.id] ? '✓ a répondu' : (isHeardle() && (skipsOf(i)[p.id] ?? -1) >= stg ? '⏭ passe' : '…')}${!isHeardle() && skipsOf(i)[p.id] != null ? '<b class="sk"> ⏭</b>' : ''}</span>`).join('');
   $('#nextBtn').textContent = s.step !== 'shown' ? 'Révéler 👀' : i === g.rounds.length - 1 ? (tier ? 'Voir la tier list 🏅' : 'Résultat 🏆') : (isWho() ? 'Son suivant →' : 'Morceau suivant →');
   $('#nextBtn').dataset.base = $('#nextBtn').textContent;
 }
@@ -1255,6 +1268,7 @@ function mySkip() { const s = st(); if (isHeardle() && s.step === 'listen' && !a
 $('#bt').addEventListener('click', e => {
   const b = e.target.closest('.opt'); if (b) { myAnswer(+b.dataset.k); return; }
   if (e.target.closest('#hSkip')) mySkip();
+  if (e.target.closest('#btSkip')) { const s = st(); if (s.step === 'listen' && skipsOf(s.round)[R.me()] == null) R.skip(G.code, s.round, s.stage || 0).catch(e => toast('Impossible : ' + e.message)); }
   if (e.target.closest('#hReplay')) { const s = st(); playClip(game().rounds[s.round].a.preview, s.step === 'shown' ? 30 : HSTEPS[s.stage || 0]); }
 });
 
@@ -1321,6 +1335,7 @@ $('#pickGo').onclick = async () => {
     await R.setGame(G.code, { ...g, rounds });
     await R.clearPicks(G.code);
     await R.clearAnswers(G.code);
+    await R.clearSkips(G.code);
     startRound(0);
   } catch (e) { toast('Lancement impossible : ' + e.message); }
   btn.disabled = false;

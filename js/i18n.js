@@ -317,6 +317,8 @@
     "Chef-d'œuvre": 'Masterpiece', 'Excellent': 'Excellent', 'Bien': 'Good', 'Moyen': 'Average', 'Bof': 'Meh',
     '✅ Tout le monde a voté !': '✅ Everyone has voted!',
     '✅ Tout le monde a répondu !': '✅ Everyone has answered!',
+    '⏭ Passer au son suivant': '⏭ Skip to the next song', '⏳ En attente des autres…': '⏳ Waiting for the others…',
+    'Réponds pour pouvoir passer': 'Answer first to be able to skip',
     'Voir la tier list 🏅': 'See the tier list 🏅',
     '🏅 La tier list du groupe': '🏅 The group’s tier list',
     '👑 Le chouchou du groupe': '👑 The group’s favourite', '⚔️ Le son qui divise': '⚔️ The most divisive song',
@@ -325,6 +327,7 @@
   })) D.set(fr, en);
   P.push(
     [/^⏳ Dernière chance : (\d+) s pour changer d'avis$/, (m, n) => `⏳ Last chance: ${n} s to change your mind`],
+    [/^⏭ (\d+)\/(\d+) veulent passer$/, (m, a, b) => `⏭ ${a}/${b} want to skip`],
     [/^Je cherche les années de sortie… (\d+)\/(\d+)$/, (m, a, b) => `Looking up release years… ${a}/${b}`],
     [/^Je vérifie la popularité… (\d+)\/(\d+)$/, (m, a, b) => `Checking popularity… ${a}/${b}`],
     [/^Devine l'année · (.*)$/s, (m, t) => `Guess the year · ${tr(t) ?? t}`],
