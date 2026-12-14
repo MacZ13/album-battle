@@ -188,6 +188,21 @@
     'Ce lien court ne marche pas ici : tape plutôt ton pseudo Deezer.': 'That short link doesn’t work here: type your Deezer username instead.',
     "Ajoute ton compte Deezer sur l'accueil, ou colle le lien d'une playlist ci-dessus.": 'Add your Deezer account on the home page, or paste a playlist link above.',
     '© 2026 Vinyl Clash · Créé par': '© 2026 Vinyl Clash · Made by',
+    '🔑 Ta propre clé Spotify (gratuit, ~5 min)': '🔑 Your own Spotify key (free, ~5 min)',
+    "Spotify limite chaque app à 5 comptes. Avec ta propre clé, c'est": 'Spotify limits each app to 5 accounts. With your own key, it’s', 'ton': 'your',
+    ": tu te connectes avec ton compte Premium, sans attendre que quelqu'un t'ajoute.": ': you log in with your Premium account, without waiting for anyone to add you.',
+    'Va sur': 'Go to', 'et connecte-toi avec ton compte': 'and log in with your', 'Clique sur': 'Click', '. Nom :': '. Name:',
+    ', description :': ', description:', 'Jeu entre amis': 'Game with friends',
+    ', colle cette adresse puis clique sur': ', paste this address then click', 'Coche': 'Tick', 'et': 'and',
+    ', accepte les conditions, puis clique sur': ', accept the terms, then click', 'Ouvre': 'Open',
+    'de ton app, copie le': 'of your app, copy the', 'et colle-le ici :': 'and paste it here:', 'Se connecter': 'Log in',
+    'Ta clé reste uniquement sur ton appareil.': 'Your key stays only on your device.',
+    'Spotify refuse ? Utilise ta propre clé Spotify': 'Spotify says no? Use your own Spotify key',
+    '🔑 Clé Spotify perso active ·': '🔑 Personal Spotify key active ·', 'Retirer ma clé': 'Remove my key',
+    'Adresse copiée !': 'Address copied!', "Sélectionne et copie l'adresse.": 'Select and copy the address.',
+    'Clé Spotify perso retirée.': 'Personal Spotify key removed.',
+    "Spotify refuse ta clé : vérifie que ton compte est Premium et que l'adresse de redirection est bien ajoutée dans ton app.": 'Spotify rejected your key: check that your account is Premium and that the redirect address is added in your app.',
+    "Ce compte Spotify n'est pas encore autorisé sur Vinyl Clash. Utilise ta propre clé Spotify (juste en dessous), ou joue avec Deezer !": 'This Spotify account isn’t allowed on Vinyl Clash yet. Use your own Spotify key (just below), or play with Deezer!',
     'Psst…': 'Psst…', 'Un petit léopard se cache ici…': 'A little leopard is hiding here…'
   }));
   // Catégories sans emoji (dans les titres de partie)

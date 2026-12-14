@@ -10,11 +10,12 @@ const LS = {
 export const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
 const SCOPES = 'playlist-read-private playlist-read-collaborative streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state';
 
-export const clientId = () => {
-  const c = CONFIG.spotifyClientId;
-  return c && /^[0-9a-f]{32}$/i.test(c) ? c : LS.get('cid');
-};
+const okId = c => !!c && /^[0-9a-f]{32}$/i.test(c);
+// Clé Spotify perso (enregistrée sur l'appareil) en priorité, sinon celle du site
+export const clientId = () => okId(LS.get('cid')) ? LS.get('cid') : (okId(CONFIG.spotifyClientId) ? CONFIG.spotifyClientId : null);
+export const ownKey = () => okId(LS.get('cid'));
 export const setClientId = v => LS.set('cid', v);
+export const clearClientId = () => LS.del('cid');
 export const loggedIn = () => !!LS.get('tok');
 export const logout = () => LS.del('tok');
 
