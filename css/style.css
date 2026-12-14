@@ -379,3 +379,4 @@ body:not(.nosp) .dzOnly{display:none}
 #leoLedge{position:fixed;right:11px;bottom:9px;width:50px;height:4px;border-radius:6px;z-index:9;pointer-events:none;
   background:linear-gradient(90deg,#ff4f8b,#ffd54a,#38d0ff,#8b5cf6);box-shadow:0 0 14px #ffd54a88,0 2px 0 #0006}
 @media(max-width:600px){#leo{right:14px;width:36px;height:36px}#leoLedge{right:9px;width:46px}}
+#codeForm input{flex:1 1 auto;min-width:0;width:auto}#codeForm button{flex:none}
