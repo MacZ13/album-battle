@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
 import * as SP from './spotify.js';
 import * as DZ from './deezer.js';
-import * as R from './room.js?v=6';
+import * as R from './room.js?v=7';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -32,6 +32,13 @@ function show(id) {
 function fatal(title, msg) { $('#errTitle').textContent = title; $('#errMsg').innerHTML = msg; $('#roomChip').classList.add('hide'); show('error'); }
 function bump(sel, v) { const el = $(sel); if (el.textContent === String(v)) return; el.textContent = v; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20);
+// Le prénom est obligatoire pour créer ou rejoindre une partie
+function needName(inp) {
+  toast('Mets ton prénom pour continuer 🙂');
+  inp.classList.add('shake'); setTimeout(() => inp.classList.remove('shake'), 500);
+  inp.focus();
+}
+const savedName = () => { const n = LS.get('name'); return n && n !== 'Hôte' ? n : ''; };
 
 /* =========================================================
    État
@@ -67,14 +74,14 @@ async function bootGuest() {
   if (await R.amBanned(joinCode)) { fatal('Accès refusé', "L'hôte t'a retiré de ce salon."); return; }
   if (await R.getOnce(joinCode, 'players/' + R.me())) { enter(joinCode); return; }
   $('#joinCode').textContent = joinCode;
-  $('#gname').value = LS.get('name') || '';
+  $('#gname').value = savedName();
   show('join');
 }
 
 $('#joinForm').addEventListener('submit', async e => {
   e.preventDefault();
   const name = cleanName($('#gname').value);
-  if (!name) return;
+  if (!name) return needName($('#gname'));
   LS.set('name', name);
   unlockAudio();
   try { await R.join(joinCode, name, false); enter(joinCode); }
@@ -104,7 +111,7 @@ async function renderHome() {
   }
   vis('spOff', !H.useSpotify); vis('spOn', H.useSpotify);
   $('#who').textContent = H.me ? '🎧 ' + (H.me.display_name || H.me.id) : '';
-  $('#hname').value = LS.get('name') || (H.me?.display_name || '').split(' ')[0];
+  $('#hname').value = savedName() || (H.me?.display_name || '').split(' ')[0];
   const last = LS.get('room');
   if (last) {
     const meta = await R.getOnce(last, 'meta');
@@ -119,7 +126,8 @@ $('#saveCid').onclick = () => {
 $('#loginBtn').onclick = () => { if (!SP.clientId()) { $('#cfgPanel').classList.remove('hide'); return; } SP.login(); };
 $('#logoutBtn').onclick = () => { SP.logout(); renderHome(); };
 $('#createBtn').onclick = async () => {
-  const name = cleanName($('#hname').value) || 'Hôte';
+  const name = cleanName($('#hname').value);
+  if (!name) return needName($('#hname'));
   LS.set('name', name);
   $('#createBtn').disabled = true;
   try { const code = await R.create(+$('#maxP').value); await R.join(code, name, true); LS.set('room', code); enter(code); }

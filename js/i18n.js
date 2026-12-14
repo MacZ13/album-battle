@@ -174,6 +174,7 @@
     'Pas assez de morceaux pour un tournoi.': 'Not enough tracks for a tournament.',
     'Il faut au moins 3 morceaux pour un blind test.': 'A blind test needs at least 3 tracks.',
     'Couper les sons des boutons': 'Mute button sounds', 'Activer les sons des boutons': 'Turn button sounds on',
+    'Mets ton prénom pour continuer 🙂': 'Enter your name to continue 🙂', 'Obligatoire': 'Required',
     'Psst…': 'Psst…', 'Un petit léopard se cache ici…': 'A little leopard is hiding here…'
   }));
   // Catégories sans emoji (dans les titres de partie)
