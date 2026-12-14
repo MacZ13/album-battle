@@ -80,7 +80,7 @@ export const CATEGORIES = [
 const dzTrack = t => ({
   id: 'dz' + t.id, name: t.title_short || t.title, uri: null, duration_ms: (t.duration || 30) * 1000,
   artists: [{ name: t.artist?.name || '' }], album: { name: t.album?.title || '', images: [{ url: t.album?.cover_xl || t.album?.cover_big || '' }] },
-  _preview: t.preview || null
+  _preview: t.preview || null, _rank: t.rank || null
 });
 async function dzTop(name, n) {
   const a = await jsonp('https://api.deezer.com/search/artist?' + new URLSearchParams({ q: name, limit: 1, output: 'jsonp' }));

@@ -286,7 +286,50 @@
   }
 
   /* ---------- Application sur la page ---------- */
-  const SKIP = 'script,style,textarea,#leo,#leoLedge,[data-noi18n],.tname,.tsub,#btTitle,#btSub,.dzrow .t,.acl,.picked,.pl,.alb,.wcard b,.champ h3,.bracket .m';
+  const SKIP = 'script,style,textarea,#leo,#leoLedge,[data-noi18n],.tname,.tsub,#btTitle,#btSub,.dzrow .t,.acl,.picked,.pl,.alb,.wcard b,.champ h3,.bracket .m,.ti span';
+  /* ---------- Nouveaux modes (plus écouté, année, tier list) et équipes ---------- */
+  for (const [fr, en] of Object.entries({
+    'Une ou plusieurs stars par équipe, leurs plus gros titres.': 'One or more stars per team, their biggest songs.',
+    '📈 Le plus écouté ?': '📈 Most streamed?',
+    'Deux sons : devine lequel cartonne le plus. Bonne réponse = points.': 'Two songs: guess which one is the bigger hit. Right answer = points.',
+    "📅 Devine l'année": '📅 Guess the year',
+    'Un son, 4 années : trouve sa date de sortie. Plus tu es proche, plus ça rapporte.': 'One song, 4 years: find when it came out. The closer you are, the more you score.',
+    'Chacun classe les sons de S à D, puis on découvre la tier list du groupe.': 'Everyone ranks the songs from S to D, then you discover the group’s tier list.',
+    "🎤 Les tubes d'un artiste": '🎤 An artist’s hits',
+    '2. Compose les deux équipes': '2. Build the two teams',
+    "Jusqu'à 4 artistes par équipe.": 'Up to 4 artists per team.',
+    'Ajoute un artiste…': 'Add an artist…', 'Retirer cet artiste': 'Remove this artist',
+    "Déjà dans l'autre équipe.": 'Already in the other team.',
+    'Équipe pleine (4 artistes max).': 'Team full (4 artists max).',
+    'Je cherche leurs plus gros titres…': 'Looking for their biggest songs…',
+    'Je cherche ses plus gros titres…': 'Looking for their biggest songs…',
+    'Temps pour classer': 'Time to rank',
+    'Pas assez de morceaux avec une année de sortie.': 'Not enough tracks with a release year.',
+    'Il faut au moins 3 morceaux pour une tier list.': 'You need at least 3 tracks for a tier list.',
+    'Pas assez de morceaux.': 'Not enough tracks.',
+    'Impossible de trouver la popularité de ces morceaux.': 'Couldn’t find how popular these tracks are.',
+    'Le plus écouté ?': 'Most streamed?', 'Ton score': 'Your score',
+    "◀ C'est le plus écouté": '◀ This one’s more streamed', "C'est le plus écouté ▶": 'This one’s more streamed ▶',
+    '🔥 Le plus écouté': '🔥 Most streamed', '🔥 Lequel est le plus écouté ?': '🔥 Which one is streamed more?',
+    'Lequel cartonne le plus ?': 'Which one is the bigger hit?', 'Sorti en quelle année ?': 'Released in what year?',
+    'Prépare ton classement…': 'Get your ranking ready…',
+    '🎧 En quelle année est sorti ce son ?': '🎧 What year did this song come out?', '🎧 Classe ce son !': '🎧 Rank this song!',
+    "Chef-d'œuvre": 'Masterpiece', 'Excellent': 'Excellent', 'Bien': 'Good', 'Moyen': 'Average', 'Bof': 'Meh',
+    '✅ Tout le monde a voté !': '✅ Everyone has voted!',
+    'Voir la tier list 🏅': 'See the tier list 🏅',
+    '🏅 La tier list du groupe': '🏅 The group’s tier list',
+    '👑 Le chouchou du groupe': '👑 The group’s favourite', '⚔️ Le son qui divise': '⚔️ The most divisive song',
+    ': notes de': ': rated from', 'à': 'to', 'Les notes de chacun': 'Everyone’s ratings',
+    'Les duels': 'The match-ups', 'Le plus écouté': 'Most streamed', 'Contre': 'Against'
+  })) D.set(fr, en);
+  P.push(
+    [/^⏳ Dernière chance : (\d+) s pour changer d'avis$/, (m, n) => `⏳ Last chance: ${n} s to change your mind`],
+    [/^Je cherche les années de sortie… (\d+)\/(\d+)$/, (m, a, b) => `Looking up release years… ${a}/${b}`],
+    [/^Je vérifie la popularité… (\d+)\/(\d+)$/, (m, a, b) => `Checking popularity… ${a}/${b}`],
+    [/^Devine l'année · (.*)$/s, (m, t) => `Guess the year · ${tr(t) ?? t}`],
+    [/^Tier list · (.*)$/s, (m, t) => `Tier list · ${tr(t) ?? t}`],
+    [/^🏆 (.+) a le meilleur flair !$/s, (m, n) => `🏆 ${n} has the best ear!`]
+  );
   const ATTRS = ['placeholder', 'title', 'aria-label'];
   const textMem = new WeakMap(), attrMem = new WeakMap(), htmlMem = new WeakMap();
 

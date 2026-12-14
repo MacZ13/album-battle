@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
-import * as SP from './spotify.js?v=15';
-import * as DZ from './deezer.js?v=15';
-import * as R from './room.js?v=15';
+import * as SP from './spotify.js?v=16';
+import * as DZ from './deezer.js?v=16';
+import * as R from './room.js?v=16';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -49,7 +49,7 @@ const joinCode = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, 
 const G = { code: null, room: null, isHost: false, joined: false };
 const H = { // données locales de l'hôte
   me: null, mode: null, tsrc: 'album', pmode: 'choose',
-  artist: null, albums: [], A: null, B: null, artA: null, artB: null, tAlbum: null, tPlaylist: null,
+  artist: null, albums: [], A: null, B: null, teamA: [], teamB: [], tAlbum: null, tPlaylist: null, pop: [],
   useSpotify: false, playlists: null, previews: {}, device: '', seq: 0, chronoT: null, revealing: false, bt: [], cats: new Set(['rapfr'])
 };
 
@@ -184,7 +184,19 @@ const votesOf = i => (G.room?.votes || {})[i] || {};
 const st = () => G.room?.state || {};
 const game = () => G.room?.game;
 const isTourney = () => game()?.mode === 'tourney';
-const isBT = () => ['blindtest', 'heardle', 'whosong'].includes(game()?.mode);
+const isBT = () => ['blindtest', 'heardle', 'whosong', 'year', 'tier'].includes(game()?.mode);
+const isYear = () => game()?.mode === 'year';
+const isTier = () => game()?.mode === 'tier';
+const isPop = () => game()?.kind === 'pop';
+// Modes qui piochent leurs sons dans une source (catégories, album, playlist…)
+const QUIZ = ['blindtest', 'heardle', 'popular', 'year', 'tier'];
+const LAST = 5; // secondes de « dernière chance » pour changer son vote
+const TIERS = ['S', 'A', 'B', 'C', 'D'];
+const TLAB = ["Chef-d'œuvre", 'Excellent', 'Bien', 'Moyen', 'Bof'];
+// Sons à éviter : live, remix, skits, interludes, morceaux trop courts…
+const JUNK = /\b(live|en concert|unplugged|acoustic|acoustique|remix|rmx|instrumental|karaok[eé]|a cappella|demo|skit|interlude|commentary)\b/i;
+const goodTrack = t => !JUNK.test(t.name || '') && !JUNK.test(t.album?.name || '') && !(t.duration_ms && t.duration_ms < 75000);
+const cleanList = l => { const c = l.filter(goodTrack); return c.length >= 4 ? c : l; };
 const isHeardle = () => game()?.mode === 'heardle';
 const isWho = () => game()?.mode === 'whosong';
 const skipsOf = i => (G.room?.skips || {})[i] || {};
@@ -246,7 +258,7 @@ $('#closeRoom').onclick = async () => {
    Hôte : préparation de la partie
    ========================================================= */
 // Champ artiste avec suggestions pendant la frappe
-function makePicker(root, onPick, placeholder = 'Tape le nom d\'un artiste…') {
+function makePicker(root, onPick, placeholder = 'Tape le nom d\'un artiste…', multi = false) {
   root.innerHTML = `<div class="ac"><input placeholder="${esc(placeholder)}" autocomplete="off" role="combobox" aria-expanded="false"><div class="acl hide" role="listbox"></div></div><div class="picked"></div>`;
   const inp = root.querySelector('input'), list = root.querySelector('.acl'), picked = root.querySelector('.picked');
   let t, items = [], hi = -1, reqId = 0;
@@ -255,7 +267,7 @@ function makePicker(root, onPick, placeholder = 'Tape le nom d\'un artiste…') 
     list.innerHTML = items.map((a, i) => `<button type="button" role="option" class="${i === hi ? 'hi' : ''}" data-i="${i}">${img(a.images) ? `<img src="${esc(img(a.images))}" alt="">` : '<span class="ph"></span>'}<span>${esc(a.name)}${a.genres?.[0] ? `<br><small class="mute">${esc(a.genres[0])}</small>` : ''}</span></button>`).join('') || '<button type="button" disabled>Aucun artiste trouvé</button>';
     list.classList.remove('hide'); inp.setAttribute('aria-expanded', 'true');
   };
-  const choose = a => { inp.value = a.name; close(); set(a); onPick(a); };
+  const choose = a => { close(); if (multi) { inp.value = ''; onPick(a); return; } inp.value = a.name; set(a); onPick(a); };
   const set = a => { picked.innerHTML = a ? `${img(a.images) ? `<img src="${esc(img(a.images))}" alt="">` : ''}<b>${esc(a.name)}</b>` : ''; };
   inp.addEventListener('input', () => {
     clearTimeout(t); const q = inp.value.trim();
@@ -271,21 +283,34 @@ function makePicker(root, onPick, placeholder = 'Tape le nom d\'un artiste…') 
   });
   list.addEventListener('mousedown', e => { const b = e.target.closest('button[data-i]'); if (b) { e.preventDefault(); choose(items[+b.dataset.i]); } });
   inp.addEventListener('blur', () => setTimeout(close, 150));
-  return { set: a => { inp.value = a ? a.name : ''; set(a); } };
+  return {
+    set: a => { inp.value = a ? a.name : ''; set(a); },
+    team: list => { picked.innerHTML = list.map(a => `<span class="chip">${img(a.images) ? `<img src="${esc(img(a.images))}" alt="">` : ''}<b>${esc(a.name)}</b><button type="button" data-rm="${esc(a.id)}" aria-label="Retirer cet artiste">✕</button></span>`).join(''); }
+  };
 }
 let pickMain, pickA, pickB, setupReady = false;
 function initSetup() {
   if (setupReady) return; setupReady = true;
   pickMain = makePicker($('#pickMain'), a => loadArtist(a));
-  pickA = makePicker($('#pickA'), a => { H.artA = a; renderSetup(); }, 'Premier artiste…');
-  pickB = makePicker($('#pickB'), a => { H.artB = a; renderSetup(); }, 'Deuxième artiste…');
+  pickA = makePicker($('#pickA'), a => addTeam('teamA', a), 'Ajoute un artiste…', true);
+  pickB = makePicker($('#pickB'), a => addTeam('teamB', a), 'Ajoute un artiste…', true);
+  for (const [id, k] of [['pickA', 'teamA'], ['pickB', 'teamB']]) $('#' + id).addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; H[k] = H[k].filter(a => a.id !== b.dataset.rm); renderTeams(); });
   const saved = LS.get('setup');
   if (saved) for (const [k, v] of Object.entries(saved)) { const el = document.getElementById(k); if (el) el.value = v; }
   refreshDevices();
   renderSetup();
 }
+// Artiste vs Artiste : jusqu'à 4 artistes par équipe
+function addTeam(k, a) {
+  const other = k === 'teamA' ? H.teamB : H.teamA;
+  if (H[k].some(x => x.id === a.id)) return;
+  if (other.some(x => x.id === a.id)) { toast("Déjà dans l'autre équipe."); return; }
+  if (H[k].length >= 4) { toast('Équipe pleine (4 artistes max).'); return; }
+  H[k] = [...H[k], a]; renderTeams();
+}
+function renderTeams() { pickA.team(H.teamA); pickB.team(H.teamB); renderSetup(); }
 const needAlbums = () => H.mode === 'albums' || (H.mode === 'tourney' && H.tsrc === 'album');
-$('#modes').addEventListener('click', e => { const b = e.target.closest('.mode'); if (!b) return; if (['blindtest', 'heardle'].includes(b.dataset.mode) && !['blindtest', 'heardle'].includes(H.mode)) H.tsrc = 'cat'; H.mode = b.dataset.mode; renderSetup(); if (H.artist && needAlbums() && !H.albums.length) fetchAlbums(); else renderAlbums(); });
+$('#modes').addEventListener('click', e => { const b = e.target.closest('.mode'); if (!b) return; const m = b.dataset.mode; if (QUIZ.includes(m) && !QUIZ.includes(H.mode)) H.tsrc = m === 'tier' ? 'album' : 'cat'; if (m === 'year' && H.tsrc === 'album') H.tsrc = 'cat'; H.mode = m; renderSetup(); if (H.artist && needAlbums() && !H.albums.length) fetchAlbums(); else renderAlbums(); });
 $('#tsrc').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; H.tsrc = b.dataset.v; renderSetup(); if (H.tsrc === 'playlist' || H.tsrc === 'mix') loadPlaylists(); if (H.artist && needAlbums() && !H.albums.length) fetchAlbums(); else renderAlbums(); });
 $('#pmode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; H.pmode = b.dataset.v; if (H.pmode === 'random') { H.A = H.B = null; } if (H.pmode === 'one') H.B = null; renderAlbums(); renderSetup(); });
 $('#fromPls').addEventListener('toggle', () => { if ($('#fromPls').open) loadPlaylists(); });
@@ -302,9 +327,9 @@ $('#cats').addEventListener('click', e => {
 });
 function canLaunch() {
   if (H.mode === 'albums') return !!H.artist && H.albums.length >= 2 && (H.pmode === 'random' || (H.pmode === 'one' && H.A) || (H.A && H.B));
-  if (H.mode === 'artists') return !!(H.artA && H.artB && H.artA.id !== H.artB.id);
+  if (H.mode === 'artists') return H.teamA.length > 0 && H.teamB.length > 0;
   if (H.mode === 'whosong') return true;
-  const quiz = H.mode === 'blindtest' || H.mode === 'heardle';
+  const quiz = QUIZ.includes(H.mode);
   if (quiz && H.tsrc === 'cat') return H.cats.size > 0;
   if (H.mode === 'tourney' || quiz) return H.tsrc === 'album' ? !!H.tAlbum : H.tsrc === 'artist' ? !!H.artist : H.tsrc === 'mix' ? quiz : !!H.tPlaylist;
   return false;
@@ -313,11 +338,12 @@ function renderSetup() {
   for (const b of $$('.mode')) b.classList.toggle('on', b.dataset.mode === H.mode);
   for (const b of $$('#tsrc button')) b.classList.toggle('on', b.dataset.v === H.tsrc);
   for (const b of $$('#pmode button')) b.classList.toggle('on', b.dataset.v === H.pmode);
-  const m = H.mode, bt = m === 'blindtest' || m === 'heardle', who = m === 'whosong', t = m === 'tourney' || bt;
-  if (!bt && (H.tsrc === 'mix' || H.tsrc === 'cat')) H.tsrc = 'playlist';
-  vis('pTSource', t); vis('tsizeWrap', m === 'tourney'); vis('mixTab', bt); vis('catTab', bt);
-  vis('pCats', bt && H.tsrc === 'cat');
-  if (bt && H.tsrc === 'cat') renderCats();
+  const m = H.mode, bt = m === 'blindtest' || m === 'heardle', quiz = QUIZ.includes(m), who = m === 'whosong', t = m === 'tourney' || quiz;
+  if (!quiz && (H.tsrc === 'mix' || H.tsrc === 'cat')) H.tsrc = 'playlist';
+  if (m === 'year' && H.tsrc === 'album') H.tsrc = 'cat';
+  vis('pTSource', t); vis('tsizeWrap', m === 'tourney'); vis('mixTab', quiz); vis('catTab', quiz); vis('albumTab', m !== 'year');
+  vis('pCats', quiz && H.tsrc === 'cat');
+  if (quiz && H.tsrc === 'cat') renderCats();
   vis('pArtist', m === 'albums' || (t && (H.tsrc === 'album' || H.tsrc === 'artist')));
   $('#pArtistTitle').textContent = t ? '3. Choisis l\'artiste' : '2. Choisis l\'artiste';
   vis('pArtists', m === 'artists');
@@ -326,12 +352,12 @@ function renderSetup() {
   $('#pAlbumsTitle').textContent = t ? '4. Choisis l\'album' : '3. Les albums';
   vis('pmode', m === 'albums'); vis('slots', m === 'albums');
   vis('roundsWrap', m !== 'tourney' && !who); vis('revealWrap', !t && !who); vis('orderWrap', m === 'albums');
-  vis('timerWrap', !bt && !who); vis('blindWrap', !bt && !who);
+  vis('timerWrap', ['albums', 'artists', 'tourney', 'popular'].includes(m)); vis('blindWrap', ['albums', 'artists', 'tourney'].includes(m));
   for (const e of $$('.btOpt')) e.classList.toggle('hide', !bt);
   for (const e of $$('.wsOpt')) e.classList.toggle('hide', !who);
   $('#dur').parentElement.classList.toggle('hide', m === 'heardle');
   $('#startAt').parentElement.classList.toggle('hide', m === 'heardle' || who);
-  $('#durLbl').textContent = bt ? 'Temps pour répondre' : who ? 'Écoute par son' : 'Écoute par morceau';
+  $('#durLbl').textContent = bt || m === 'year' ? 'Temps pour répondre' : m === 'tier' ? 'Temps pour classer' : who ? 'Écoute par son' : 'Écoute par morceau';
   vis('optPanel', !!m && canLaunch());
   $('#launchBtn').disabled = !canLaunch();
   if (m === 'albums') renderSlots();
@@ -440,7 +466,7 @@ $('#randArt').onclick = async () => {
     const ids = shuffle([...counts.keys()]);
     if (ids.length < 2) throw new Error("pas assez d'artistes différents dans cette playlist");
     const [a, b] = await Promise.all(ids.slice(0, 2).map(id => SRC().getArtist(id)));
-    H.artA = a; H.artB = b; pickA.set(a); pickB.set(b); renderSetup();
+    H.teamA = [a]; H.teamB = [b]; renderTeams();
   } catch (e) { toast('Tirage impossible : ' + e.message); }
   btn.disabled = false; btn.textContent = '🎲 2 artistes au hasard';
 };
@@ -518,8 +544,8 @@ const pairUp = (list, stage) => { const out = []; for (let i = 0; i + 1 < list.l
 const dedupe = list => { const s = new Set(); return list.filter(t => { const k = t.name.toLowerCase().replace(/\s*[\(\[-].*$/, '').trim(); if (s.has(k)) return false; s.add(k); return true; }); };
 
 // Tire au hasard n morceaux en privilégiant ceux qui ont un extrait audio pour les invités
-async function withPreviews(list, n) {
-  const todo = shuffle([...list]), ok = [], ko = [];
+async function withPreviews(list, n, keep) {
+  const todo = keep ? [...list] : shuffle([...list]), ok = [], ko = [];
   const worker = async () => {
     while (todo.length && ok.length < n) {
       const t = todo.shift();
@@ -539,7 +565,8 @@ async function buildGame() {
     let A = H.A, B = H.B;
     if (H.pmode === 'random') [A, B] = shuffle([...H.albums]).slice(0, 2);
     if (H.pmode === 'one') B = pick(H.albums.filter(x => x.id !== A.id));
-    const [{ tracks: tA, album: fa }, { tracks: tB, album: fb }] = await Promise.all([SRC().albumTracks(A.id), SRC().albumTracks(B.id)]);
+    let [{ tracks: tA, album: fa }, { tracks: tB, album: fb }] = await Promise.all([SRC().albumTracks(A.id), SRC().albumTracks(B.id)]);
+    tA = cleanList(tA); tB = cleanList(tB); // sans skits ni interludes
     const n = Math.min(tA.length, tB.length), want = Math.min(n, nWanted($('#rounds').value));
     let ia = [...Array(n).keys()], ib;
     if ($('#order').value === 'rand') { shuffle(ia); ib = shuffle([...ia]); }
@@ -548,12 +575,19 @@ async function buildGame() {
     return { mode: 'versus', kind: 'albums', title: H.artist.name, sideA: { name: fa.name, img: img(fa.images, true) }, sideB: { name: fb.name, img: img(fb.images, true) }, rounds, settings };
   }
   if (H.mode === 'artists') {
-    $('#launchMsg').textContent = 'Je fouille les discographies…';
-    const [pA, pB] = await Promise.all([SRC().artistPool(H.artA.id), SRC().artistPool(H.artB.id)]);
+    $('#launchMsg').textContent = 'Je cherche leurs plus gros titres…';
+    // Chaque équipe : les tubes de chaque artiste, mélangés à tour de rôle
+    const team = async list => {
+      const ls = await Promise.all(list.map(a => hits(a).then(l => shuffle(dedupe(cleanList(l)).slice(0, 25))).catch(() => [])));
+      const out = []; for (let k = 0; ls.some(l => l.length); k++) for (const l of ls) if (l.length) out.push(l.shift());
+      return out;
+    };
+    const [pA, pB] = await Promise.all([team(H.teamA), team(H.teamB)]);
     const n = Math.min(pA.length, pB.length, nWanted($('#rounds').value));
     if (n < 1) throw new Error('Pas assez de morceaux trouvés.');
-    const a = await withPreviews(pA, n), b = await withPreviews(pB, n);
-    return { mode: 'versus', kind: 'artists', title: H.artA.name + ' vs ' + H.artB.name, sideA: { name: H.artA.name, img: img(H.artA.images, true) }, sideB: { name: H.artB.name, img: img(H.artB.images, true) }, rounds: a.map((t, i) => ({ a: t, b: b[i] })), settings };
+    const a = await withPreviews(pA, n, true), b = await withPreviews(pB, n, true);
+    const nm = l => l.map(x => x.name).join(' + ');
+    return { mode: 'versus', kind: 'artists', title: nm(H.teamA) + ' vs ' + nm(H.teamB), sideA: { name: nm(H.teamA), img: img(H.teamA[0].images, true) }, sideB: { name: nm(H.teamB), img: img(H.teamB[0].images, true) }, rounds: a.map((t, i) => ({ a: t, b: b[i] })), settings };
   }
   // Tournoi et blind test : même choix de source
   let pool, title;
@@ -568,10 +602,13 @@ async function buildGame() {
     const pls = shuffle([...H.playlists]).slice(0, 6);
     pool = (await Promise.all(pls.map(p => SRC().playlistTracks(p.id).catch(() => [])))).flat(); title = 'Mes playlists';
   } else if (H.tsrc === 'album') { pool = (await SRC().albumTracks(H.tAlbum.id)).tracks; title = H.tAlbum.name; }
-  else if (H.tsrc === 'artist') { $('#launchMsg').textContent = 'Je fouille la discographie…'; pool = await SRC().artistPool(H.artist.id, 8); title = H.artist.name; }
+  else if (H.tsrc === 'artist') { $('#launchMsg').textContent = 'Je cherche ses plus gros titres…'; pool = (await hits(H.artist)).slice(0, 40); title = H.artist.name; }
   else { pool = await SRC().playlistTracks(H.tPlaylist.id); title = H.tPlaylist.name; }
-  pool = dedupe(pool);
+  pool = dedupe(cleanList(pool));
   if (H.mode === 'blindtest' || H.mode === 'heardle') return buildBlindTest(pool, title, settings);
+  if (H.mode === 'year') return buildYear(pool, title, settings);
+  if (H.mode === 'tier') return buildTier(pool, title, settings);
+  if (H.mode === 'popular') return buildPopular(pool, title, settings);
   let size = +$('#tsize').value;
   while (size > pool.length) size /= 2;
   if (size < 2) throw new Error('Pas assez de morceaux pour un tournoi.');
@@ -586,6 +623,84 @@ async function mapToSpotify(list) {
   const worker = async () => { while (todo.length) { const t = todo.shift(); try { const d = await SP.sp('/search?' + new URLSearchParams({ q: `track:"${t.name}" artist:"${t.artists[0].name}"`, type: 'track', limit: 1 })); t.uri = d.tracks?.items?.[0]?.uri || null; } catch (e) {} } };
   await Promise.all([worker(), worker(), worker()]);
 }
+// Les plus gros titres d'un artiste : classement Deezer (même connecté à Spotify)
+async function hits(a) {
+  if (!H.useSpotify) return DZ.artistPool(a.id);
+  const r = await DZ.searchArtists(a.name).catch(() => []);
+  const m = r.find(x => normTxt(x.name) === normTxt(a.name)) || r[0];
+  return m ? DZ.artistPool(m.id) : SP.artistPool(a.id);
+}
+// Lance fn sur chaque élément, 4 à la fois
+async function each(list, fn) { const todo = [...list]; const w = async () => { while (todo.length) await fn(todo.shift()); }; await Promise.all([w(), w(), w(), w()]); }
+
+/* ---------- Devine l'année ---------- */
+const BADREL = /\b(remaster(ed)?|deluxe|anniversary|best of|greatest hits|anthology|collection|essential|hits|édition|edition)\b/i;
+async function yearOf(t) {
+  if (t._year !== undefined) return t._year;
+  let d = t.album?.release_date || '';
+  if (!d && String(t.id).startsWith('dz')) { try { d = (await jsonp('https://api.deezer.com/track/' + String(t.id).slice(2) + '?output=jsonp')).release_date || ''; } catch (e) {} }
+  const y = +String(d).slice(0, 4);
+  return (t._year = y >= 1940 && y <= new Date().getFullYear() ? y : null);
+}
+async function buildYear(pool, title, settings) {
+  const n = Math.min(pool.length, $('#rounds').value === 'all' ? 30 : +$('#rounds').value);
+  const cand = shuffle(pool.filter(t => !BADREL.test(t.album?.name || ''))).slice(0, n * 3), got = [];
+  let done = 0;
+  await each(cand, async t => { if (got.length >= n * 2) return; if (await yearOf(t)) got.push(t); done++; $('#launchMsg').textContent = `Je cherche les années de sortie… ${Math.min(got.length, n)}/${n}`; });
+  if (got.length < 3) throw new Error('Pas assez de morceaux avec une année de sortie.');
+  const picked = (await withPreviews(got, n)).filter(t => H.previews[t.id]);
+  if (!picked.length) throw new Error('Aucun extrait audio trouvé pour ces morceaux.');
+  if (H.device) await mapToSpotify(picked);
+  const now = new Date().getFullYear();
+  H.bt = [];
+  const rounds = picked.map(t => {
+    const y = t._year, ys = [y];
+    for (const d of shuffle([-12, -8, -5, -3, 3, 5, 8, 12])) { const v = y + d; if (ys.length < 4 && v >= 1950 && v <= now && !ys.some(x => Math.abs(x - v) < 2)) ys.push(v); }
+    const opts = ys.sort((a, b) => a - b).map(String);
+    const full = pack(t, H.previews[t.id]); full.sub = (full.sub ? full.sub + ' · ' : '') + y;
+    H.bt.push({ ans: opts.indexOf(String(y)), a: full });
+    return { a: { uri: full.uri, preview: full.preview, ms: full.ms }, opts, kind: 'year' };
+  });
+  return { mode: 'year', title, rounds, settings: { ...settings, revealEach: true, chrono: 0, blind: true, speed: $('#btSpeed').value === '1' } };
+}
+
+/* ---------- Tier list ---------- */
+async function buildTier(pool, title, settings) {
+  const n = Math.min(pool.length, $('#rounds').value === 'all' ? 20 : +$('#rounds').value);
+  if (n < 3) throw new Error('Il faut au moins 3 morceaux pour une tier list.');
+  const picked = await withPreviews(pool, n, H.tsrc === 'album'); // un album : dans l'ordre des pistes
+  if (H.device) await mapToSpotify(picked);
+  H.bt = [];
+  const rounds = picked.map(t => ({ a: pack(t, H.previews[t.id]), opts: TIERS, kind: 'tier', ans: -1 }));
+  return { mode: 'tier', title, rounds, settings: { ...settings, revealEach: true, chrono: 0, blind: false } };
+}
+
+/* ---------- Le plus écouté ? ---------- */
+async function rankOf(t) {
+  if (t._rank != null) return t._rank;
+  try { const d = await jsonp('https://api.deezer.com/search?' + new URLSearchParams({ q: `artist:"${t.artists?.[0]?.name || ''}" track:"${t.name}"`, limit: 1, output: 'jsonp' })); t._rank = d.data?.[0]?.rank || 0; }
+  catch (e) { t._rank = 0; }
+  return t._rank;
+}
+async function buildPopular(pool, title, settings) {
+  const want = Math.min(Math.floor(pool.length / 2), $('#rounds').value === 'all' ? 15 : +$('#rounds').value);
+  if (want < 1) throw new Error('Pas assez de morceaux.');
+  const list = await withPreviews(pool, Math.min(pool.length, want * 2 + 8));
+  let done = 0;
+  await each(list, async t => { await rankOf(t); done++; $('#launchMsg').textContent = `Je vérifie la popularité… ${done}/${list.length}`; });
+  const ok = shuffle(list.filter(t => t._rank > 0)), used = new Set(), rounds = [];
+  // Des duels avec un vrai écart de popularité (score Deezer), pour que ce ne soit pas du pile ou face
+  for (const gap of [40000, 20000, 5000, 1]) for (const a of ok) {
+    if (rounds.length >= want || used.has(a.id)) continue;
+    const b = ok.find(x => !used.has(x.id) && x.id !== a.id && Math.abs(x._rank - a._rank) >= gap);
+    if (!b) continue;
+    used.add(a.id); used.add(b.id); rounds.push({ a, b });
+  }
+  if (!rounds.length) throw new Error('Impossible de trouver la popularité de ces morceaux.');
+  H.bt = []; H.pop = rounds.map(r => r.a._rank > r.b._rank ? 'a' : 'b');
+  return { mode: 'versus', kind: 'pop', title, sideA: { name: '◀', img: '' }, sideB: { name: '▶', img: '' }, rounds, settings: { ...settings, revealEach: true, blind: false } };
+}
+
 async function buildBlindTest(pool, title, settings) {
   if (pool.length < 3) throw new Error('Il faut au moins 3 morceaux pour un blind test.');
   const n = Math.min(pool.length, $('#rounds').value === 'all' ? 30 : +$('#rounds').value);
@@ -631,8 +746,9 @@ async function launch() {
     }
     $('#launchMsg').textContent = 'Chargement des titres…';
     const g = await buildGame();
-    if (!['blindtest', 'heardle'].includes(g.mode)) {
+    if (g.mode === 'versus' || g.mode === 'tourney') {
     const tracks = g.rounds.flatMap(r => [r.a, r.b]);
+    if (H.device) await mapToSpotify(tracks.filter(t => !t.uri));
     let done = 0;
     const todo = [...tracks];
     const worker = async () => { while (todo.length) { const t = todo.shift(); if (!(t.id in H.previews)) H.previews[t.id] = t._preview || await findPreview(t.artists?.[0]?.name || '', t.name, t.album?.name || ''); done++; $('#launchMsg').textContent = `Préparation des extraits ${done}/${tracks.length}…`; } };
@@ -640,7 +756,8 @@ async function launch() {
     g.rounds = g.rounds.map(r => ({ a: pack(r.a, H.previews[r.a.id]), b: pack(r.b, H.previews[r.b.id]), stage: r.stage ?? null }));
     }
     g.id = Date.now();
-    if (['blindtest', 'heardle'].includes(g.mode)) LS.set('bt_' + g.id, H.bt);
+    if (['blindtest', 'heardle', 'year'].includes(g.mode)) LS.set('bt_' + g.id, H.bt);
+    if (g.kind === 'pop') LS.set('pop_' + g.id, H.pop);
     await R.clearVotes(G.code);
     await R.clearAnswers(G.code);
     await R.clearSkips(G.code);
@@ -673,8 +790,8 @@ async function hostPlay(i, side, my) {
 }
 async function runListen(i, my) {
   if (my == null) my = ++H.seq;
-  clearTimeout(H.chronoT); H.revealing = false;
-  await R.setState(G.code, { step: 'listen', chronoEnd: null });
+  clearTimeout(H.chronoT); clearTimeout(H.lastT); H.revealing = false;
+  await R.setState(G.code, { step: 'listen', chronoEnd: null, last: null });
   await hostPlay(i, 'A', my); if (my !== H.seq) return;
   await sleep(500); if (my !== H.seq) return;
   await hostPlay(i, 'B', my); if (my !== H.seq) return;
@@ -684,10 +801,10 @@ async function runListen(i, my) {
   if (c) H.chronoT = setTimeout(timeUp, c * 1000);
 }
 async function startRound(i) {
-  const my = ++H.seq; clearTimeout(H.chronoT); clearTimeout(H.autoT); H.revealing = false; stopAudio();
+  const my = ++H.seq; clearTimeout(H.chronoT); clearTimeout(H.autoT); clearTimeout(H.lastT); H.revealing = false; stopAudio();
   await R.setPlay(G.code, null);
   H.liveSig = ''; H.hurry = null;
-  await R.setState(G.code, { phase: 'play', round: i, rk: String(i), step: 'intro', chronoEnd: R.now() + 3200, nextAt: null, hurry: false, stage: 0, found: null, miss: null });
+  await R.setState(G.code, { phase: 'play', round: i, rk: String(i), step: 'intro', chronoEnd: R.now() + 3200, nextAt: null, hurry: false, stage: 0, found: null, miss: null, last: null });
   await sleep(3200);
   if (my === H.seq) (isHeardle() ? runHeardle(i, my) : isBT() ? runBlind(i, my) : runListen(i, my));
 }
@@ -749,6 +866,7 @@ async function reveal() {
     const vs = Object.values(votesOf(i)); const a = vs.filter(v => v === 'A').length, b = vs.filter(v => v === 'B').length;
     await R.setWinner(G.code, i, a > b ? 'a' : b > a ? 'b' : pick(['a', 'b']));
   }
+  if (isPop()) { const w = (H.pop.length ? H.pop : LS.get('pop_' + game().id) || [])[i]; if (w) await R.setWinner(G.code, i, w); }
   if (isBT()) {
     const keys = H.bt.length ? H.bt : (LS.get('bt_' + game().id) || []);
     const k = keys[i] || { ans: -1, a: game().rounds[i].a };
@@ -762,7 +880,7 @@ async function reveal() {
     if (!last) { const my = H.seq; H.autoT = setTimeout(() => { if (my === H.seq && st().step === 'shown' && st().round === i) next(); }, AUTO_NEXT * 1000); }
     return;
   }
-  await R.setState(G.code, { step: 'shown', chronoEnd: null });
+  await R.setState(G.code, { step: 'shown', chronoEnd: null, last: null });
 }
 async function timeUp() {
   if (isHeardle()) return;
@@ -781,10 +899,16 @@ function hostCheck() {
     if (st().step === 'listen' && allAnswered() && !H.revealing) { H.revealing = true; setTimeout(() => { if (st().step === 'listen') reveal(); }, 600); }
     return;
   }
+  // Tout le monde a voté : encore 5 s pour changer d'avis, puis révélation
   if (st().step === 'vote' && allVoted() && !H.revealing) {
     H.revealing = true; clearTimeout(H.chronoT);
-    if (mustReveal()) setTimeout(() => { if (st().step === 'vote') reveal(); }, 700);
-    else R.setState(G.code, { step: 'locked', chronoEnd: null });
+    const i = st().round, my = H.seq;
+    R.setState(G.code, { last: R.now() + LAST * 1000, chronoEnd: null });
+    clearTimeout(H.lastT);
+    H.lastT = setTimeout(() => {
+      if (my !== H.seq || st().step !== 'vote' || st().round !== i) return;
+      if (mustReveal()) reveal(); else R.setState(G.code, { step: 'locked', chronoEnd: null, last: null });
+    }, LAST * 1000);
   }
 }
 async function next() {
@@ -858,15 +982,15 @@ function syncGuestAudio() {
 let duelKey = '';
 const hidden = () => S().blind && st().step !== 'shown';
 function sideHTML(side, t) {
-  const g = game(), tour = isTourney();
+  const g = game(), tour = isTourney(), pop = isPop();
   const tag = g.kind === 'albums' && t.num ? `Piste ${t.num}` : side === 'A' ? '◀' : '▶';
   return `<div class="side ${side}" id="side${side}">
     <div class="cover"><img src="${esc(t.img || (side === 'A' ? g.sideA?.img : g.sideB?.img) || '')}" alt=""><span class="tag">${esc(tag)}</span></div>
     <div><h3 class="tname"></h3><div class="alb-n tsub"></div></div>
     <div class="play"><button class="pbtn" data-side="${side}" aria-label="Réécouter cet extrait">▶</button><div class="prog"><i id="prog${side}"></i></div></div>
     ${t.preview ? '' : '<span class="nop">🔇 Aucun extrait trouvé pour ce titre : les invités ne l\'entendront pas</span>'}
-    <button class="vbtn" data-side="${side}">${side === 'A' ? '◀ ' : ''}Je préfère celle-ci${side === 'B' ? ' ▶' : ''}</button>
-    <div class="picks" id="picks${side}"></div>${tour ? `<span class="badge hide" id="win${side}">✔ Qualifié</span>` : ''}</div>`;
+    <button class="vbtn" data-side="${side}">${side === 'A' ? '◀ ' : ''}${pop ? "C'est le plus écouté" : 'Je préfère celle-ci'}${side === 'B' ? ' ▶' : ''}</button>
+    <div class="picks" id="picks${side}"></div>${tour || pop ? `<span class="badge hide" id="win${side}">${pop ? '🔥 Le plus écouté' : '✔ Qualifié'}</span>` : ''}</div>`;
 }
 function scoreSoFar() {
   const s = st(), g = game(); let A = 0, B = 0;
@@ -881,6 +1005,16 @@ function stageInfo(i) {
   const g = game(), r = g.rounds[i], inStage = g.rounds.filter(x => x.stage === r.stage);
   return { name: STAGE(inStage.length), idx: inStage.indexOf(r) + 1, n: inStage.length };
 }
+// Le plus écouté ? : 100 pts par bonne réponse
+function popBoard() {
+  const g = game(), s = st(), tot = {};
+  for (const p of playersAll()) tot[p.id] = { p, pts: 0, good: 0, last: 0 };
+  g.rounds.forEach((r, i) => {
+    if (!r.w) return;
+    for (const [id, v] of Object.entries(votesOf(i))) if (tot[id] && v === r.w.toUpperCase()) { tot[id].pts += 100; tot[id].good++; if (i === s.round) tot[id].last = 100; }
+  });
+  return Object.values(tot).filter(x => x.p.online || x.pts).sort((a, b) => b.pts - a.pts);
+}
 function renderBattle() {
   const g = game(), s = st(), i = s.round ?? 0, r = g.rounds[i];
   if (!r) return;
@@ -888,14 +1022,14 @@ function renderBattle() {
   vis('duel', !bt); vis('bt', bt); vis('reacts', true);
   $('#keysHint').innerHTML = bt ? 'Réponds avec les boutons ou les touches 1 à 5. <span class="hostOnly">Entrée = suivant.</span>' : 'Vote avec les boutons ou les touches A / Z (← / →). <span class="hostOnly">Entrée = suivant.</span>';
   if (bt) return renderBT(g, s, i, r);
-  const tour = isTourney();
+  const tour = isTourney(), pop = isPop();
   const key = g.id + ':' + i;
   if (key !== duelKey) { duelKey = key; $('#duel').innerHTML = sideHTML('A', r.a) + sideHTML('B', r.b); }
   const blind = hidden();
   for (const sd of ['A', 'B']) {
     const t = TRK(r, sd), el = $('#side' + sd);
     el.querySelector('.tname').textContent = blind ? 'Titre mystère' : t.name;
-    el.querySelector('.tsub').textContent = blind ? (tour ? '???' : (sd === 'A' ? g.sideA : g.sideB).name) : (g.kind === 'artists' ? t.artist + ' · ' + t.sub : tour ? t.artist + ' · ' + t.sub : t.sub);
+    el.querySelector('.tsub').textContent = blind ? (tour ? '???' : (sd === 'A' ? g.sideA : g.sideB).name) : (g.kind === 'artists' || tour || pop ? t.artist + ' · ' + t.sub : t.sub);
     el.querySelector('.cover').classList.toggle('blur', blind && tour);
   }
   if (tour) {
@@ -904,6 +1038,12 @@ function renderBattle() {
     $('#ptsA').textContent = ''; $('#ptsB').textContent = '';
     $('#roundLbl').textContent = `${si.name}${si.n > 1 ? ` · match ${si.idx}/${si.n}` : ''}`;
     $('#roundBar').style.width = (i / (g.size - 1) * 100) + '%';
+  } else if (pop) {
+    const me = popBoard().find(x => x.p.id === R.me());
+    $('#nameA').textContent = 'Le plus écouté ?'; $('#nameB').textContent = 'Ton score';
+    $('#ptsA').textContent = ''; bump('#ptsB', me ? me.pts : 0);
+    $('#roundLbl').textContent = `Manche ${i + 1} / ${g.rounds.length}`;
+    $('#roundBar').style.width = (i / g.rounds.length * 100) + '%';
   } else {
     $('#nameA').textContent = g.sideA.name; $('#nameB').textContent = g.sideB.name;
     const sc = scoreSoFar(), hide = !g.settings.revealEach;
@@ -911,14 +1051,14 @@ function renderBattle() {
     $('#roundLbl').textContent = `Manche ${i + 1} / ${g.rounds.length}`;
     $('#roundBar').style.width = (i / g.rounds.length * 100) + '%';
   }
-  $('#stepLbl').textContent = STEP[s.step] || '';
+  $('#stepLbl').textContent = s.last && s.step === 'vote' ? '✅ Tout le monde a voté !' : (pop && s.step === 'vote' ? '🔥 Lequel est le plus écouté ?' : STEP[s.step] || '');
   const v = votesOf(i), mine = v[R.me()], open = s.step === 'listen' || s.step === 'vote', shown = s.step === 'shown';
   for (const b of $$('.vbtn')) { b.classList.toggle('on', mine === b.dataset.side); b.disabled = !open; }
   for (const sd of ['A', 'B']) {
     $('#side' + sd).classList.toggle('mine', mine === sd);
     const who = playersAll().filter(p => v[p.id] === sd);
     $('#picks' + sd).innerHTML = shown ? (who.length ? who.map(p => `<span>♥ ${esc(p.name)}</span>`).join('') : '<span class="none">personne</span>') : '';
-    if (tour) { const w = r.w === (sd === 'A' ? 'a' : 'b'); $('#win' + sd).classList.toggle('hide', !(shown && w)); $('#side' + sd).classList.toggle('lost', shown && !!r.w && !w); }
+    if (tour || pop) { const w = r.w === (sd === 'A' ? 'a' : 'b'); $('#win' + sd).classList.toggle('hide', !(shown && w)); $('#side' + sd).classList.toggle('lost', shown && !!r.w && !w); }
   }
   $('#status').innerHTML = playersOn().map(p => {
     const d = !!v[p.id];
@@ -953,6 +1093,7 @@ function tick() {
   const c = $('#chrono');
   if (s.chronoEnd && s.step === 'vote') { const left = Math.ceil((s.chronoEnd - now) / 1000); c.textContent = left > 0 ? '⏱ ' + left : 'Temps écoulé !'; c.classList.toggle('low', left <= 3); if (left >= 0) beepAt('v' + s.round + ':' + left, left); }
   else if (!isBT()) { c.textContent = ''; c.classList.remove('low'); }
+  if (s.last && s.step === 'vote') { const left = Math.max(0, Math.ceil((s.last - now) / 1000)); c.textContent = `⏳ Dernière chance : ${left} s pour changer d'avis`; c.classList.add('low'); }
   const intro = s.step === 'intro' && s.chronoEnd && now < s.chronoEnd;
   $('#intro').classList.toggle('hide', !intro);
   if (intro && game()) {
@@ -960,7 +1101,7 @@ function tick() {
     $('#introK').textContent = isTourney() ? stageInfo(i).name : `Manche ${i + 1} / ${g.rounds.length}`;
     const n = Math.max(1, Math.ceil((s.chronoEnd - now) / 1000));
     $('#introN').textContent = n;
-    $('#introS').textContent = isTourney() ? `Match ${stageInfo(i).idx} sur ${stageInfo(i).n}` : isHeardle() ? '0,5 seconde pour trouver… concentre-toi !' : isWho() ? 'Qui a bien pu choisir ce son ?' : isBT() ? 'Tiens-toi prêt à répondre…' : 'Écoute bien les deux…';
+    $('#introS').textContent = isTourney() ? `Match ${stageInfo(i).idx} sur ${stageInfo(i).n}` : isPop() ? 'Lequel cartonne le plus ?' : isYear() ? 'Sorti en quelle année ?' : isTier() ? 'Prépare ton classement…' : isHeardle() ? '0,5 seconde pour trouver… concentre-toi !' : isWho() ? 'Qui a bien pu choisir ce son ?' : isBT() ? 'Tiens-toi prêt à répondre…' : 'Écoute bien les deux…';
     beepAt('i' + s.round + ':' + n, n, true);
   }
 }
@@ -998,7 +1139,9 @@ document.addEventListener('keydown', e => {
    ========================================================= */
 function btPoints(i, ans, id) {
   const r = game().rounds[i];
-  if (!ans || r.ans == null || ans.c !== r.ans) return 0;
+  if (!ans || r.ans == null || r.ans < 0) return 0;
+  if (isYear() && ans.c !== r.ans) { const d = Math.abs(+r.opts[ans.c] - +r.opts[r.ans]); return d <= 3 ? 50 : d <= 5 ? 25 : 0; } // presque !
+  if (ans.c !== r.ans) return 0;
   if (isHeardle()) {
     const first = Object.entries(answersOf(i)).filter(([, a]) => a.c === r.ans).sort((a, b) => (a[1].t || 0) - (b[1].t || 0))[0];
     return (HPTS[ans.s] ?? 0) + (first && first[0] === id ? 100 : 0);
@@ -1013,7 +1156,7 @@ function btBoard() {
   for (const p of playersAll()) tot[p.id] = { p, pts: 0, good: 0, last: 0, firsts: 0 };
   g.rounds.forEach((r, i) => {
     if (r.ans == null) return;
-    for (const [id, a] of Object.entries(answersOf(i))) { if (!tot[id]) continue; const pts = btPoints(i, a, id); tot[id].pts += pts; if (pts) tot[id].good++; if (i === st().round) tot[id].last = pts; }
+    for (const [id, a] of Object.entries(answersOf(i))) { if (!tot[id]) continue; const pts = btPoints(i, a, id); tot[id].pts += pts; if (a.c === r.ans) tot[id].good++; if (i === st().round) tot[id].last = pts; }
     if (isHeardle()) { const f = Object.entries(answersOf(i)).filter(([, a]) => a.c === r.ans).sort((a, b) => (a[1].t || 0) - (b[1].t || 0))[0]; if (f && tot[f[0]]) tot[f[0]].firsts++; }
     if (isWho() && r.owner && tot[r.owner]) { // bluff : 50 pts par joueur trompé
       const fooled = Object.entries(answersOf(i)).filter(([id, a]) => id !== r.owner && a.c !== r.ans).length;
@@ -1026,12 +1169,12 @@ function btBoard() {
 function renderBT(g, s, i, r) {
   const shown = s.step === 'shown' && r.ans != null, ans = answersOf(i), mine = ans[R.me()];
   const myPick = isWho() && (LS.get('mypicks_' + R.me()) || []).includes(r.a.preview);
-  const open = s.step === 'listen' && !mine && !myPick;
+  const open = s.step === 'listen' && !mine && !myPick, tier = isTier();
   const stg = s.stage || 0;
-  const lbl = isWho() ? 'Qui a choisi ce son ?' : { title: 'Quel est ce titre ?', artist: 'Qui chante ?', both: 'Quel est ce morceau ?' }[r.kind] || 'Quel est ce morceau ?';
-  $('#nameA').textContent = (isHeardle() ? 'Heardle · ' : isWho() ? '' : 'Blind test · ') + g.title; $('#nameB').textContent = 'Ton score';
-  const board = btBoard(), me = board.find(x => x.p.id === R.me());
-  $('#ptsA').textContent = ''; bump('#ptsB', me ? me.pts : 0);
+  const lbl = isWho() ? 'Qui a choisi ce son ?' : { title: 'Quel est ce titre ?', artist: 'Qui chante ?', both: 'Quel est ce morceau ?', year: 'En quelle année est sorti ce son ?', tier: 'Classe ce son !' }[r.kind] || 'Quel est ce morceau ?';
+  $('#nameA').textContent = (isHeardle() ? 'Heardle · ' : isWho() ? '' : isYear() ? "Devine l'année · " : tier ? 'Tier list · ' : 'Blind test · ') + g.title; $('#nameB').textContent = tier ? '' : 'Ton score';
+  const board = tier ? [] : btBoard(), me = board.find(x => x.p.id === R.me());
+  $('#ptsA').textContent = ''; if (tier) $('#ptsB').textContent = ''; else bump('#ptsB', me ? me.pts : 0);
   $('#roundLbl').textContent = `Morceau ${i + 1} / ${g.rounds.length}`;
   $('#roundBar').style.width = (i / g.rounds.length * 100) + '%';
   $('#stepLbl').textContent = s.step === 'intro' ? '⏳ Prêts ?' : s.step === 'listen' ? '🎧 ' + lbl : '👀 Réponse';
@@ -1041,7 +1184,7 @@ function renderBT(g, s, i, r) {
     // Téléphone : à chaque nouveau morceau, on remonte pour tout avoir sous les yeux
     if (innerWidth <= 700) $('#battle .score').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
     $('#bt').innerHTML = `<div class="btcard"><div class="cover blur" id="btCover"><img alt=""><span class="q">?</span></div><h3 id="btTitle">???</h3><div class="mute small" id="btSub"></div><div class="btprog"><i id="btProg"></i></div>${r.a.preview ? '' : '<span class="nop">🔇 Pas d\'extrait pour les invités</span>'}</div>
-      <div>${isHeardle() ? '<div id="hbar"></div>' : ''}${isWho() ? '<div id="whoMine"></div>' : ''}${isHeardle() ? '<div class="hbtns"><button class="hbtn replay" id="hReplay"><span>▶</span>Réécouter</button><button class="hbtn skip" id="hSkip"><span>⏭</span>Extrait plus long</button></div><div class="hurry hide" id="hurry"></div>' : ''}<div class="opts5" id="btOpts5">${r.opts.map((o, k) => `<button class="opt" data-k="${k}"><span class="k">${k < 9 ? k + 1 : ''}</span><span class="lab">${esc(o)}</span><span class="who"></span></button>`).join('')}</div><div class="board" id="btBoard"></div></div>`;
+      <div>${isHeardle() ? '<div id="hbar"></div>' : ''}${isWho() ? '<div id="whoMine"></div>' : ''}${isHeardle() ? '<div class="hbtns"><button class="hbtn replay" id="hReplay"><span>▶</span>Réécouter</button><button class="hbtn skip" id="hSkip"><span>⏭</span>Extrait plus long</button></div><div class="hurry hide" id="hurry"></div>' : ''}<div class="opts5${tier ? ' tiers' : ''}" id="btOpts5">${r.opts.map((o, k) => `<button class="opt" data-k="${k}">${tier ? `<span class="k tl t${k}">${esc(o)}</span><span class="lab">${esc(TLAB[k] || '')}</span>` : `<span class="k">${k < 9 ? k + 1 : ''}</span><span class="lab">${esc(o)}</span>`}<span class="who"></span></button>`).join('')}</div><div class="board" id="btBoard"></div></div>`;
     if (isHeardle()) preload(r.a.preview);
   }
   if (isHeardle()) {
@@ -1061,17 +1204,20 @@ function renderBT(g, s, i, r) {
     }
   }
   if (isWho()) $('#whoMine').innerHTML = myPick && !shown ? '<div class="mine-song">🤫 C\'est ton son ! Ne dis rien… tu gagnes 50 pts par joueur qui se trompe.</div>' : '';
-  $('#btCover').classList.toggle('blur', !shown);
-  const im = $('#btCover img'); if (shown && r.a.img && im.getAttribute('src') !== r.a.img) im.src = r.a.img; if (!shown) im.removeAttribute('src');
-  $('#btCover .q').classList.toggle('hide', shown);
-  $('#btTitle').textContent = shown ? r.a.name : '???';
-  $('#btSub').textContent = shown ? `${r.a.artist} · ${r.a.sub}` : '';
+  const see = shown || tier; // tier list : on voit tout de suite le morceau
+  $('#btCover').classList.toggle('blur', !see);
+  const im = $('#btCover img'); if (see && r.a.img && im.getAttribute('src') !== r.a.img) im.src = r.a.img; if (!see) im.removeAttribute('src');
+  $('#btCover .q').classList.toggle('hide', see);
+  $('#btTitle').textContent = see ? r.a.name : '???';
+  $('#btSub').textContent = see ? `${r.a.artist} · ${r.a.sub}` : '';
   if (shown) $('#btProg').style.width = '100%';
+  vis('btBoard', !tier);
   $$('#btOpts5 .opt').forEach((b, k) => {
     b.disabled = !open;
     b.classList.toggle('mine', mine?.c === k && !shown);
     b.classList.toggle('good', shown && k === r.ans);
-    b.classList.toggle('bad', shown && mine?.c === k && k !== r.ans);
+    b.classList.toggle('bad', shown && !tier && mine?.c === k && k !== r.ans);
+    b.classList.toggle('pickd', tier && mine?.c === k);
     const who = shown ? playersAll().filter(p => ans[p.id]?.c === k) : [];
     const firstId = isHeardle() && shown ? Object.entries(ans).filter(([, a]) => a.c === r.ans).sort((a, b) => (a[1].t || 0) - (b[1].t || 0))[0]?.[0] : null;
     b.querySelector('.who').innerHTML = who.map(p => { const sg = ans[p.id]?.s; return `<span${isHeardle() && sg != null ? ` style="background:${HCOL[sg]};color:#120e1a"` : ''}>${p.id === firstId ? '🥇 ' : ''}${esc(p.name)}${isHeardle() && sg != null ? ' · ' + String(HSTEPS[sg]).replace('.', ',') + ' s' : ''}</span>`; }).join('');
@@ -1088,7 +1234,7 @@ function renderBT(g, s, i, r) {
     }).join('');
   } else
   $('#status').innerHTML = shown ? (isWho() && r.owner ? `<span class="done">🎉 C'était le son de ${esc(playersAll().find(p => p.id === r.owner)?.name || '?')}</span>` : '') : playersOn().map(p => `<span class="${ans[p.id] ? 'done' : ''}">${esc(p.name)} ${ans[p.id] ? '✓ a répondu' : (isHeardle() && (skipsOf(i)[p.id] ?? -1) >= stg ? '⏭ passe' : '…')}</span>`).join('');
-  $('#nextBtn').textContent = s.step !== 'shown' ? 'Révéler 👀' : i === g.rounds.length - 1 ? 'Résultat 🏆' : (isWho() ? 'Son suivant →' : 'Morceau suivant →');
+  $('#nextBtn').textContent = s.step !== 'shown' ? 'Révéler 👀' : i === g.rounds.length - 1 ? (tier ? 'Voir la tier list 🏅' : 'Résultat 🏆') : (isWho() ? 'Son suivant →' : 'Morceau suivant →');
   $('#nextBtn').dataset.base = $('#nextBtn').textContent;
 }
 function myAnswer(k) {
@@ -1249,7 +1395,9 @@ function renderResult() {
   const g = game();
   const { voters, pairs } = voterStats();
   if (g.mode === 'tourney') return renderTourneyResult(g, voters, pairs);
-  if (['blindtest', 'heardle', 'whosong'].includes(g.mode)) return renderBTResult(g);
+  if (['blindtest', 'heardle', 'whosong', 'year'].includes(g.mode)) return renderBTResult(g);
+  if (g.mode === 'tier') return renderTierResult(g);
+  if (g.kind === 'pop') return renderPopResult(g);
   const per = voters.map(p => { let A = 0, B = 0; g.rounds.forEach((r, i) => { const v = votesOf(i)[p.id]; if (v === 'A') A++; if (v === 'B') B++; }); return { ...p, A, B }; });
   const tot = per.reduce((s, p) => ({ A: s.A + p.A, B: s.B + p.B }), { A: 0, B: 0 });
   const tie = tot.A === tot.B, w = tot.A > tot.B ? g.sideA : g.sideB;
@@ -1284,6 +1432,41 @@ function renderTourneyResult(g, voters, pairs) {
   }).join('') + '</div>';
 }
 
+function podiumHTML(board, n) {
+  const pod = [board[1], board[0], board[2]];
+  return `<div class="podium" style="grid-column:1/-1">${pod.map((x, k) => x ? `<div class="p${[2, 1, 3][k]}"><div class="m">${['🥈', '🥇', '🥉'][k]}</div><div class="n">${esc(x.p.name)}</div><div>${x.pts} pts · ${x.good}/${n}</div></div>` : '<div style="visibility:hidden"></div>').join('')}</div>`;
+}
+function renderPopResult(g) {
+  const board = popBoard(), top = board[0];
+  $('#resTitle').innerHTML = top && top.pts ? `🏆 ${esc(top.p.name)} a le meilleur flair !` : 'Fin de la partie';
+  $('#resSub').innerHTML = `${esc(g.title)} · ${g.rounds.length} manches · ${board.length} joueur${board.length > 1 ? 's' : ''}`;
+  $('#resCards').innerHTML = podiumHTML(board, g.rounds.length);
+  $('#resPlayers').innerHTML = `<div class="panel"><h3>Classement</h3><div class="board">${board.map((x, n) => `<div><b>${n + 1}</b><span>${esc(x.p.name)}</span><span class="mute small">${x.good} bonne${x.good > 1 ? 's' : ''} réponse${x.good > 1 ? 's' : ''}</span><span class="pts">${x.pts} pts</span></div>`).join('')}</div></div>`;
+  $('#resHistTitle').textContent = 'Les duels';
+  $('#resHist').innerHTML = '<table class="hist"><tr><th>#</th><th>Le plus écouté</th><th>Contre</th><th>Trouvé par</th></tr>' + g.rounds.map((r, i) => {
+    const w = r.w === 'b' ? r.b : r.a, l = r.w === 'b' ? r.a : r.b, ok = playersAll().filter(p => votesOf(i)[p.id] === (r.w || '').toUpperCase());
+    return `<tr><td>${i + 1}</td><td class="w"><b>${esc(w.name)}</b><br><span class="mute">${esc(w.artist)}</span></td><td>${esc(l.name)}<br><span class="mute">${esc(l.artist)}</span></td><td>${ok.length ? ok.map(p => esc(p.name)).join(', ') : '<span class="mute">personne 😬</span>'}</td></tr>`;
+  }).join('') + '</table>';
+}
+function renderTierResult(g) {
+  const ps = playersAll();
+  const rows = g.rounds.map((r, i) => {
+    const v = Object.values(answersOf(i)).map(a => a.c).filter(c => c >= 0 && c < TIERS.length);
+    return { r, n: v.length, avg: v.length ? v.reduce((s, c) => s + c, 0) / v.length : 2, mn: Math.min(...v), mx: Math.max(...v) };
+  }).filter(x => x.n);
+  $('#resTitle').innerHTML = '🏅 La tier list du groupe';
+  const voters = ps.filter(p => g.rounds.some((r, i) => answersOf(i)[p.id]));
+  $('#resSub').innerHTML = `${esc(g.title)} · ${g.rounds.length} morceaux · ${voters.length} joueur${voters.length > 1 ? 's' : ''}`;
+  $('#resCards').innerHTML = `<div class="tierlist" style="grid-column:1/-1">${TIERS.map((T, k) => {
+    const items = rows.filter(x => Math.min(TIERS.length - 1, Math.round(x.avg)) === k).sort((a, b) => a.avg - b.avg);
+    return `<div class="trow"><b class="tl t${k}">${T}</b><div class="titems">${items.map(x => `<div class="ti"><img src="${esc(x.r.a.img)}" alt="" loading="lazy"><span>${esc(x.r.a.name)}</span></div>`).join('') || '<span class="mute small">—</span>'}</div></div>`;
+  }).join('')}</div>`;
+  const best = [...rows].sort((a, b) => a.avg - b.avg)[0], fight = [...rows].sort((a, b) => (b.mx - b.mn) - (a.mx - a.mn))[0];
+  $('#resPlayers').innerHTML = (best ? `<div class="panel"><h3>👑 Le chouchou du groupe</h3><p><b class="tname">${esc(best.r.a.name)}</b> <span class="mute tsub">${esc(best.r.a.artist)}</span></p></div>` : '')
+    + (fight && fight.mx - fight.mn >= 2 ? `<div class="panel"><h3>⚔️ Le son qui divise</h3><p><b class="tname">${esc(fight.r.a.name)}</b> : notes de <b class="tl sm t${fight.mn}">${TIERS[fight.mn]}</b> à <b class="tl sm t${fight.mx}">${TIERS[fight.mx]}</b></p></div>` : '');
+  $('#resHistTitle').textContent = 'Les notes de chacun';
+  $('#resHist').innerHTML = `<table class="hist"><tr><th>#</th><th>Morceau</th>${voters.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>` + g.rounds.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.a.name)}</b><br><span class="mute">${esc(r.a.artist)}</span></td>${voters.map(p => { const c = answersOf(i)[p.id]?.c; return c >= 0 ? `<td><b class="tl sm t${c}">${TIERS[c]}</b></td>` : '<td class="mute">—</td>'; }).join('')}</tr>`).join('') + '</table>';
+}
 function renderBTResult(g) {
   const board = btBoard().filter(x => x.pts || x.p.online);
   const top = board[0];

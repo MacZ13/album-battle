@@ -12,20 +12,21 @@ const track = (t, al) => ({
   id: 'dz' + t.id, name: t.title_short || t.title, uri: null,
   duration_ms: (t.duration || 30) * 1000, track_number: t.track_position || null, disc_number: t.disk_number || 1,
   artists: [{ id: t.artist?.id ? 'dz' + t.artist.id : null, name: t.artist?.name || '' }],
-  album: { name: al?.title || t.album?.title || '', images: img(al?.cover_xl || t.album?.cover_xl || t.album?.cover_big) },
-  _preview: t.preview || null
+  album: { name: al?.title || t.album?.title || '', images: img(al?.cover_xl || t.album?.cover_xl || t.album?.cover_big), release_date: al?.release_date || '' },
+  _preview: t.preview || null, _rank: t.rank || null
 });
 const artist = a => ({ id: String(a.id), name: a.name, images: img(a.picture_xl || a.picture_big || a.picture_medium), genres: [] });
 
 export const searchArtists = async q => ((await api('/search/artist', { q, limit: 8 })).data || []).map(artist);
 export const getArtist = async id => artist(await api('/artist/' + String(id).replace(/^dz/, '')));
 
+const BADALB = /\b(live|en concert|unplugged|remix(es)?|karaok[eé]|instrumental|best of|greatest hits|anthology|commentary)\b/i; // albums live, remix, compilations…
 export async function artistAlbums(id, singles) {
   const d = await api('/artist/' + id + '/albums', { limit: 100 });
   const ok = singles ? ['album', 'ep', 'single'] : ['album'];
   const seen = new Map();
   for (const a of d.data || []) {
-    if (!ok.includes(a.record_type)) continue;
+    if (!ok.includes(a.record_type) || BADALB.test(a.title)) continue;
     const k = a.title.toLowerCase().replace(/\s*[\(\[].*?[\)\]]\s*/g, ' ').replace(/\s*-\s*(deluxe|remaster|expanded|édition|edition).*$/i, '').trim();
     if (!seen.has(k)) seen.set(k, { id: String(a.id), name: a.title, images: img(a.cover_xl || a.cover_big), release_date: a.release_date || '', total_tracks: null });
   }
