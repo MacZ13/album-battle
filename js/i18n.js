@@ -142,7 +142,7 @@
     'ne correspond à aucun salon ouvert. Vérifie le lien.': 'doesn’t match any open room. Check the link.',
     'Accès refusé': 'Access denied', "L'hôte t'a retiré de ce salon.": 'The host removed you from this room.',
     'Le code fait 5 caractères (lettres et chiffres).': 'The code is 5 characters (letters and numbers).',
-    "Spotify refuse l'accès (403) : il faut Spotify Premium, et que ton compte soit autorisé sur l'app (5 comptes max).": 'Spotify denied access (403): you need Spotify Premium, and your account must be allowed on the app (5 accounts max).',
+    "Ce compte Spotify n'est pas encore autorisé sur Vinyl Clash : il faut Spotify Premium et être ajouté par le créateur. Tu peux jouer sans Spotify, avec Deezer !": 'This Spotify account isn’t allowed on Vinyl Clash yet: it needs Spotify Premium and to be added by the creator. You can play without Spotify, with Deezer!',
     'Ça ne ressemble pas à un Client ID (32 caractères).': 'That doesn’t look like a Client ID (32 characters).',
     'Salon fermé': 'Room closed', "Ce salon n'existe plus ou tu n'y as plus accès.": 'This room no longer exists or you no longer have access.',
     'Lien copié ! Envoie-le à tes potes.': 'Link copied! Send it to your friends.', 'Sélectionne et copie le lien.': 'Select and copy the link.',
@@ -187,6 +187,7 @@
     'Deezer non joignable pour le moment.': 'Can’t reach Deezer right now.',
     'Ce lien court ne marche pas ici : tape plutôt ton pseudo Deezer.': 'That short link doesn’t work here: type your Deezer username instead.',
     "Ajoute ton compte Deezer sur l'accueil, ou colle le lien d'une playlist ci-dessus.": 'Add your Deezer account on the home page, or paste a playlist link above.',
+    '© 2026 Vinyl Clash · Créé par': '© 2026 Vinyl Clash · Made by',
     'Psst…': 'Psst…', 'Un petit léopard se cache ici…': 'A little leopard is hiding here…'
   }));
   // Catégories sans emoji (dans les titres de partie)

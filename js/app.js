@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
 import * as SP from './spotify.js';
-import * as DZ from './deezer.js?v=12';
-import * as R from './room.js?v=12';
+import * as DZ from './deezer.js?v=13';
+import * as R from './room.js?v=13';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -106,7 +106,7 @@ async function renderHome() {
   if (SP.clientId() && SP.loggedIn()) {
     try { H.me = await SP.sp('/me'); H.useSpotify = true; }
     catch (e) {
-      if (e.status === 403) toast("Spotify refuse l'accès (403) : il faut Spotify Premium, et que ton compte soit autorisé sur l'app (5 comptes max).");
+      if (e.status === 403) toast("Ce compte Spotify n'est pas encore autorisé sur Vinyl Clash : il faut Spotify Premium et être ajouté par le créateur. Tu peux jouer sans Spotify, avec Deezer !");
       SP.logout();
     }
   }
