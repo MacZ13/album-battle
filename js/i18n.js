@@ -191,6 +191,7 @@
     '🔑 Ta propre clé Spotify (gratuit, ~5 min)': '🔑 Your own Spotify key (free, ~5 min)',
     "Spotify limite chaque app à 5 comptes. Avec ta propre clé, c'est": 'Spotify limits each app to 5 accounts. With your own key, it’s', 'ton': 'your',
     ": tu te connectes avec ton compte Premium, sans attendre que quelqu'un t'ajoute.": ': you log in with your Premium account, without waiting for anyone to add you.',
+    "app : tu te connectes avec ton compte Premium, sans attendre que quelqu'un t'ajoute.": 'app: you log in with your Premium account, without waiting for anyone to add you.',
     'Va sur': 'Go to', 'et connecte-toi avec ton compte': 'and log in with your', 'Clique sur': 'Click', '. Nom :': '. Name:',
     ', description :': ', description:', 'Jeu entre amis': 'Game with friends',
     ', colle cette adresse puis clique sur': ', paste this address then click', 'Coche': 'Tick', 'et': 'and',

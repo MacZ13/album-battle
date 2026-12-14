@@ -453,3 +453,6 @@ body:not([data-screen="home"]) #leo,body:not([data-screen="home"]) #leoLedge{dis
 .redirrow code{background:#0f0c16;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;word-break:break-all;flex:1;min-width:0}
 .redirrow button{min-height:36px;padding:6px 12px}
 #ownKeyBtn{display:block;margin-top:8px;font-size:13px}
+#cfgPanel .row{flex-wrap:wrap}
+#cfgPanel #cid{flex:1 1 100%;font-family:ui-monospace,Menlo,monospace;font-size:16px}
+#cfgPanel #saveCid{flex:1 1 100%}

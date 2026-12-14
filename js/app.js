@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
-import * as SP from './spotify.js?v=14';
-import * as DZ from './deezer.js?v=14';
-import * as R from './room.js?v=14';
+import * as SP from './spotify.js?v=15';
+import * as DZ from './deezer.js?v=15';
+import * as R from './room.js?v=15';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
