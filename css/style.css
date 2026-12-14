@@ -442,3 +442,5 @@ button.danger:hover{background:var(--a);color:#fff}
   .langbtn{min-height:30px;padding:4px 9px;font-size:12px}
   body:not([data-screen="home"]) .who{display:none}
 }
+/* Le léopard ne se montre que sur l'accueil */
+body:not([data-screen="home"]) #leo,body:not([data-screen="home"]) #leoLedge{display:none}
