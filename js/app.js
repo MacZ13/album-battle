@@ -1,4 +1,4 @@
-// Album Battle — écrans, salon, modes de jeu, partie et résultats.
+// Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
 import * as SP from './spotify.js';
 import * as DZ from './deezer.js';
 import * as R from './room.js';
@@ -149,7 +149,7 @@ const copyLink = () => navigator.clipboard?.writeText($('#inviteLink').value).th
 $('#copyLink').onclick = copyLink;
 $('#codeTiles').onclick = () => navigator.clipboard?.writeText(G.code).then(() => toast('Code ' + G.code + ' copié !'), () => {});
 $('#roomChip').onclick = copyLink;
-$('#shareLink').onclick = () => navigator.share({ title: 'Album Battle', text: window.AB_LANG?.() === 'en' ? 'Join my music battle!' : 'Rejoins ma battle musicale !', url: $('#inviteLink').value }).catch(() => {});
+$('#shareLink').onclick = () => navigator.share({ title: 'Vinyl Clash', text: window.AB_LANG?.() === 'en' ? 'Join my music battle!' : 'Rejoins ma battle musicale !', url: $('#inviteLink').value }).catch(() => {});
 
 /* =========================================================
    Réaction aux changements du salon
