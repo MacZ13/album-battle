@@ -380,3 +380,4 @@ body:not(.nosp) .dzOnly{display:none}
   background:linear-gradient(90deg,#ff4f8b,#ffd54a,#38d0ff,#8b5cf6);box-shadow:0 0 14px #ffd54a88,0 2px 0 #0006}
 @media(max-width:600px){#leo{right:14px;width:36px;height:36px}#leoLedge{right:9px;width:46px}}
 #codeForm input{flex:1 1 auto;min-width:0;width:auto}#codeForm button{flex:none}
+.langbtn{min-height:32px;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:700;background:#ffffff14;color:var(--ink);border:1px solid var(--line);white-space:nowrap}.langbtn:hover{background:#ffffff24}
