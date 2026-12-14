@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
 import * as SP from './spotify.js';
-import * as DZ from './deezer.js';
-import * as R from './room.js?v=7';
+import * as DZ from './deezer.js?v=8';
+import * as R from './room.js?v=8';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -109,7 +109,7 @@ async function renderHome() {
       SP.logout();
     }
   }
-  vis('spOff', !H.useSpotify); vis('spOn', H.useSpotify);
+  vis('spOff', !H.useSpotify); vis('spOn', H.useSpotify); vis('dzBox', !H.useSpotify); renderDzBox();
   $('#who').textContent = H.me ? '🎧 ' + (H.me.display_name || H.me.id) : '';
   $('#hname').value = savedName() || (H.me?.display_name || '').split(' ')[0];
   const last = LS.get('room');
@@ -323,7 +323,7 @@ function renderSetup() {
 async function loadPlaylists() {
   if (H.playlists) return;
   H.playlists = [];
-  if (!H.useSpotify) { H.playlists = LS.get('dzPls') || []; renderPlaylists(); return; }
+  if (!H.useSpotify) { H.playlists = LS.get('dzPls') || []; renderPlaylists(); refreshDzUser(); return; }
   try {
     const pls = await SP.myPlaylists();
     const mine = pls.filter(p => p.owner?.id === H.me?.id);
@@ -332,11 +332,57 @@ async function loadPlaylists() {
   renderPlaylists();
 }
 function renderPlaylists() {
-  const html = H.playlists.length ? H.playlists.map(p => `<button class="pl" data-id="${esc(p.id)}">${img(p.images) ? `<img src="${esc(img(p.images))}" alt="" loading="lazy">` : '<div class="ph"></div>'}${esc(p.name)}</button>`).join('') : `<span class="mute">${H.useSpotify ? 'Aucune playlist à toi.' : 'Colle le lien d\'une playlist Deezer ci-dessus.'}</span>`;
+  const html = H.playlists.length ? H.playlists.map(p => `<button class="pl" data-id="${esc(p.id)}">${img(p.images) ? `<img src="${esc(img(p.images))}" alt="" loading="lazy">` : '<div class="ph"></div>'}${esc(p.name)}</button>`).join('') : `<span class="mute">${H.useSpotify ? 'Aucune playlist à toi.' : 'Ajoute ton compte Deezer sur l\'accueil, ou colle le lien d\'une playlist ci-dessus.'}</span>`;
   $('#pls').innerHTML = html; $('#tpls').innerHTML = html;
   $('#artPl').innerHTML = '<option value="">toutes mes playlists</option>' + H.playlists.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   renderSetup();
 }
+/* ---------- Compte Deezer (sans connexion : profil public retrouvé par pseudo) ---------- */
+function renderDzBox() {
+  const u = LS.get('dzUser');
+  vis('dzOff', !u); vis('dzOn', !!u);
+  if (u) { $('#dzName').textContent = u.name; const n = (LS.get('dzPls') || []).length; $('#dzCount').textContent = n ? `${n} playlist${n > 1 ? 's' : ''} publique${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}.` : 'Aucune playlist publique trouvée.'; }
+}
+function mergeDzPls(found) {
+  const map = new Map((LS.get('dzPls') || []).map(p => [p.id, p]));
+  for (const p of found) map.set(p.id, p);
+  const all = [...map.values()].slice(-80);
+  LS.set('dzPls', all);
+  if (!H.useSpotify && H.playlists) { H.playlists = all; renderPlaylists(); }
+  return all;
+}
+async function useDzUser(u) {
+  $('#dzUsers').innerHTML = '<span class="mute small">Recherche…</span>';
+  try {
+    if (!u.name || u.name.startsWith('Profil ')) u = await DZ.getUser(u.id).catch(() => u);
+    const found = await DZ.userPlaylists(u.id);
+    LS.set('dzUser', u); mergeDzPls(found);
+    $('#dzUsers').innerHTML = ''; $('#dzUserQ').value = '';
+    toast(found.length ? `Compte Deezer enregistré ! (${found.length} playlist${found.length > 1 ? 's' : ''})` : 'Compte enregistré, mais aucune playlist publique pour l\'instant.');
+  } catch (err) { $('#dzUsers').innerHTML = ''; toast('Deezer non joignable pour le moment.'); }
+  renderDzBox();
+}
+async function refreshDzUser() {
+  const u = LS.get('dzUser'); if (!u) return;
+  try { mergeDzPls(await DZ.userPlaylists(u.id)); renderDzBox(); } catch { }
+}
+let dzUsersFound = [];
+$('#dzForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('#dzUserQ').value.trim(); if (!q) return;
+  const m = q.match(/deezer\.com\/(?:[a-z]{2}\/)?(?:profile|user)\/(\d+)/i);
+  if (m) return useDzUser({ id: m[1], name: 'Profil ' + m[1], img: '' });
+  if (/deezer\.page\.link|link\.deezer\.com/i.test(q)) { toast('Ce lien court ne marche pas ici : tape plutôt ton pseudo Deezer.'); return; }
+  $('#dzUsers').innerHTML = '<span class="mute small">Recherche…</span>';
+  try { dzUsersFound = await DZ.searchUsers(q); }
+  catch { dzUsersFound = []; }
+  $('#dzUsers').innerHTML = dzUsersFound.length
+    ? '<p class="mute small">C\'est toi ? Touche ton profil :</p>' + dzUsersFound.map((u, k) => `<button type="button" class="dzu" data-k="${k}">${u.img ? `<img src="${esc(u.img)}" alt="">` : '<span class="ph"></span>'}<span>${esc(u.name)}</span></button>`).join('')
+    : '<span class="mute small">Aucun profil Deezer trouvé avec ce nom.</span>';
+});
+$('#dzUsers').addEventListener('click', e => { const b = e.target.closest('.dzu'); if (b) useDzUser(dzUsersFound[+b.dataset.k]); });
+$('#dzLogout').onclick = () => { LS.set('dzUser', null); LS.set('dzPls', []); if (!H.useSpotify) H.playlists = null; renderDzBox(); };
+
 for (const f of $$('.dzlink')) f.addEventListener('submit', async e => {
   e.preventDefault();
   const inp = f.querySelector('input'), btn = f.querySelector('button');

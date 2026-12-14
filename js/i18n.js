@@ -175,6 +175,18 @@
     'Il faut au moins 3 morceaux pour un blind test.': 'A blind test needs at least 3 tracks.',
     'Couper les sons des boutons': 'Mute button sounds', 'Activer les sons des boutons': 'Turn button sounds on',
     'Mets ton prénom pour continuer 🙂': 'Enter your name to continue 🙂', 'Obligatoire': 'Required',
+    'Tu es sur Deezer ?': 'On Deezer?',
+    'Tape ton pseudo Deezer (ou colle le lien de ton profil) pour retrouver': 'Type your Deezer username (or paste your profile link) to find',
+    'tes playlists publiques': 'your public playlists', 'dans le jeu.': 'in the game.',
+    'Ton pseudo ou le lien de ton profil Deezer': 'Your username or Deezer profile link', 'Chercher': 'Search',
+    '✅ Deezer :': '✅ Deezer:', "Pour qu'une playlist apparaisse, elle doit être publique sur Deezer.": 'A playlist only shows up if it’s public on Deezer.',
+    'Changer de compte Deezer': 'Change Deezer account', 'Recherche…': 'Searching…',
+    "C'est toi ? Touche ton profil :": 'Is that you? Tap your profile:', 'Aucun profil Deezer trouvé avec ce nom.': 'No Deezer profile found with that name.',
+    'Aucune playlist publique trouvée.': 'No public playlists found.',
+    "Compte enregistré, mais aucune playlist publique pour l'instant.": 'Account saved, but no public playlists yet.',
+    'Deezer non joignable pour le moment.': 'Can’t reach Deezer right now.',
+    'Ce lien court ne marche pas ici : tape plutôt ton pseudo Deezer.': 'That short link doesn’t work here: type your Deezer username instead.',
+    "Ajoute ton compte Deezer sur l'accueil, ou colle le lien d'une playlist ci-dessus.": 'Add your Deezer account on the home page, or paste a playlist link above.',
     'Psst…': 'Psst…', 'Un petit léopard se cache ici…': 'A little leopard is hiding here…'
   }));
   // Catégories sans emoji (dans les titres de partie)
@@ -188,6 +200,9 @@
   const P = [
     [/^Salon (\w+) · copier le lien$/, (m, c) => `Room ${c} · copy link`],
     [/^Reprendre le salon (\w+)$/, (m, c) => `Rejoin room ${c}`],
+    [/^(\d+) playlists? publiques? trouvées?\.$/, (m, n) => `${n} public playlist${+n > 1 ? 's' : ''} found.`],
+    [/^Compte Deezer enregistré ! \((\d+) playlists?\)$/, (m, n) => `Deezer account saved! (${n} playlist${+n > 1 ? 's' : ''})`],
+    [/^Profil (\d+)$/, (m, n) => `Profile ${n}`],
     [/^Code (\w+) copié !$/, (m, c) => `Code ${c} copied!`],
     [/^Ce salon est limité à (\d+) joueurs\. Demande à l'hôte d'en recréer un plus grand\.$/, (m, n) => `This room is limited to ${n} players. Ask the host to create a bigger one.`],
     [/^(.+) prépare la partie\. Elle démarre toute seule, garde cette page ouverte\.$/s, (m, h) => `${h === "L'hôte" ? 'The host' : h} is setting up the game. It will start on its own, keep this page open.`],

@@ -60,6 +60,14 @@ export async function playlistTracks(id) {
 const pl = p => ({ id: String(p.id), name: p.title, images: img(p.picture_xl || p.picture_big || p.picture_medium), owner: { id: p.creator?.id } });
 
 // Lien de playlist ou de profil Deezer → liste de playlists publiques
+// Profils Deezer par pseudo (pour retrouver ses playlists sans connexion)
+export const searchUsers = async q => ((await api('/search/user', { q, limit: 6 })).data || []).map(u => ({ id: String(u.id), name: u.name, img: u.picture_medium || u.picture || '' }));
+export const getUser = async id => { const u = await api('/user/' + id); return { id: String(u.id), name: u.name, img: u.picture_medium || '' }; };
+export async function userPlaylists(id) {
+  const d = await api('/user/' + id + '/playlists', { limit: 100 });
+  return (d.data || []).filter(p => p.public !== false).map(pl);
+}
+
 export async function playlistsFromLink(text) {
   const s = String(text || '').trim();
   const m = s.match(/deezer\.com\/(?:[a-z]{2}\/)?(playlist|profile|user)\/(\d+)/i) || (s.match(/^\d{5,}$/) ? [null, 'playlist', s] : null);
@@ -68,8 +76,7 @@ export async function playlistsFromLink(text) {
     throw new Error('lien Deezer non reconnu');
   }
   if (m[1].toLowerCase() === 'playlist') return [pl(await api('/playlist/' + m[2]))];
-  const d = await api('/user/' + m[2] + '/playlists', { limit: 100 });
-  return (d.data || []).filter(p => p.public !== false).map(pl);
+  return userPlaylists(m[2]);
 }
 
 // Rien à lire côté appareils : sans compte, on joue les extraits
