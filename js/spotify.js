@@ -84,7 +84,7 @@ export async function all(path) {
   return out;
 }
 
-const withAlbum = (t, al) => ({ ...t, album: t.album || { id: al.id, name: al.name, images: al.images } });
+const withAlbum = (t, al) => ({ ...t, album: t.album || { id: al.id, name: al.name, images: al.images, release_date: al.release_date } });
 
 export async function albumTracks(id) {
   const d = await sp('/albums/' + id);
@@ -96,11 +96,13 @@ export async function albumTracks(id) {
 
 export const searchArtists = async q => ((await sp('/search?' + new URLSearchParams({ q, type: 'artist', limit: 8 }))).artists?.items) || [];
 
-// Albums d'un artiste, sans doublons (deluxe, remaster…)
+const BADALB = /\b(live|en concert|unplugged|remix(es)?|karaok[eé]|instrumental|best of|greatest hits|anthology|commentary)\b/i; // albums live, remix, compilations…
+// Albums d'un artiste, sans doublons (deluxe, remaster…) ni albums live
 export async function artistAlbums(id, singles) {
   const l = await all(`/artists/${id}/albums?` + new URLSearchParams({ include_groups: singles ? 'album,single' : 'album', limit: 10 }));
   const seen = new Map();
   for (const a of l) {
+    if (BADALB.test(a.name)) continue;
     const k = a.name.toLowerCase().replace(/\s*[\(\[].*?[\)\]]\s*/g, ' ').replace(/\s*-\s*(deluxe|remaster|expanded|édition|edition).*$/i, '').trim();
     const p = seen.get(k); if (!p || a.total_tracks > p.total_tracks) seen.set(k, a);
   }
