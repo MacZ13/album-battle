@@ -1,7 +1,7 @@
 // Vinyl Clash — écrans, salon, modes de jeu, partie et résultats.
 import * as SP from './spotify.js';
-import * as DZ from './deezer.js?v=9';
-import * as R from './room.js?v=9';
+import * as DZ from './deezer.js?v=10';
+import * as R from './room.js?v=10';
 import { findPreview, CATEGORIES, categoryPool, jsonp } from './itunes.js';
 
 /* =========================================================
@@ -1023,6 +1023,8 @@ function renderBT(g, s, i, r) {
   const key = g.id + ':' + i;
   if ($('#bt').dataset.key !== key) {
     $('#bt').dataset.key = key;
+    // Téléphone : à chaque nouveau morceau, on remonte pour tout avoir sous les yeux
+    if (innerWidth <= 700) $('#battle .score').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
     $('#bt').innerHTML = `<div class="btcard"><div class="cover blur" id="btCover"><img alt=""><span class="q">?</span></div><h3 id="btTitle">???</h3><div class="mute small" id="btSub"></div><div class="btprog"><i id="btProg"></i></div>${r.a.preview ? '' : '<span class="nop">🔇 Pas d\'extrait pour les invités</span>'}</div>
       <div>${isHeardle() ? '<div id="hbar"></div>' : ''}${isWho() ? '<div id="whoMine"></div>' : ''}${isHeardle() ? '<div class="hbtns"><button class="hbtn replay" id="hReplay"><span>▶</span>Réécouter</button><button class="hbtn skip" id="hSkip"><span>⏭</span>Extrait plus long</button></div><div class="hurry hide" id="hurry"></div>' : ''}<div class="opts5" id="btOpts5">${r.opts.map((o, k) => `<button class="opt" data-k="${k}"><span class="k">${k < 9 ? k + 1 : ''}</span><span class="lab">${esc(o)}</span><span class="who"></span></button>`).join('')}</div><div class="board" id="btBoard"></div></div>`;
     if (isHeardle()) preload(r.a.preview);
